@@ -1,0 +1,81 @@
+import { contextBridge, ipcRenderer, webUtils } from 'electron';
+import type { AnimStudyProject, LibraryDatabase } from '../src/types/models';
+
+contextBridge.exposeInMainWorld('anilyzeAPI', {
+  // Window & Overlay
+  setOverlayMode: (enabled: boolean) =>
+    ipcRenderer.invoke('window:setOverlayMode', enabled),
+  setOpacity: (opacity: number) => ipcRenderer.invoke('window:setOpacity', opacity),
+  setClickThrough: (enabled: boolean) =>
+    ipcRenderer.invoke('window:setClickThrough', enabled),
+  toggleFullscreen: () => ipcRenderer.invoke('window:toggleFullscreen'),
+  minimizeWindow: () => ipcRenderer.invoke('window:minimize'),
+  maximizeWindow: () => ipcRenderer.invoke('window:maximize'),
+  closeWindow: () => ipcRenderer.invoke('window:close'),
+  confirmCloseWindow: () => ipcRenderer.invoke('window:confirmClose'),
+  isMaximized: () => ipcRenderer.invoke('window:isMaximized'),
+  getWindowBounds: () => ipcRenderer.invoke('window:getBounds'),
+  setWindowPosition: (x: number, y: number) =>
+    ipcRenderer.send('window:setPosition', x, y),
+  getShortcutStatus: () => ipcRenderer.invoke('window:getShortcutStatus'),
+
+  onOverlayToggle: (cb: (enabled: boolean) => void) => {
+    const listener = (_e: Electron.IpcRendererEvent, enabled: boolean) => cb(enabled);
+    ipcRenderer.on('anilyze:overlay-changed', listener);
+    return () => ipcRenderer.removeListener('anilyze:overlay-changed', listener);
+  },
+  onClickThroughToggle: (cb: (enabled: boolean) => void) => {
+    const listener = (_e: Electron.IpcRendererEvent, enabled: boolean) => cb(enabled);
+    ipcRenderer.on('anilyze:click-through-changed', listener);
+    return () => ipcRenderer.removeListener('anilyze:click-through-changed', listener);
+  },
+  onMaximizedChange: (cb: (maximized: boolean) => void) => {
+    const listener = (_e: Electron.IpcRendererEvent, maximized: boolean) => cb(maximized);
+    ipcRenderer.on('anilyze:maximized-changed', listener);
+    return () => ipcRenderer.removeListener('anilyze:maximized-changed', listener);
+  },
+  onCloseRequested: (cb: () => void) => {
+    const listener = () => cb();
+    ipcRenderer.on('anilyze:request-close', listener);
+    return () => ipcRenderer.removeListener('anilyze:request-close', listener);
+  },
+
+  // Media / FFmpeg
+  probeVideo: (filePath: string) => ipcRenderer.invoke('media:probeVideo', filePath),
+  generateThumbnail: (videoId: string, filePath: string) =>
+    ipcRenderer.invoke('media:generateThumbnail', videoId, filePath),
+  ensurePlayableProxy: (videoId: string, filePath: string) =>
+    ipcRenderer.invoke('media:ensurePlayableProxy', videoId, filePath),
+  buildReverseProxy: (videoId: string, filePath: string) =>
+    ipcRenderer.invoke('media:buildReverseProxy', videoId, filePath),
+  getMediaUrl: (filePath: string) =>
+    `anilyze-media://local?path=${encodeURIComponent(filePath)}`,
+  checkFileExists: (filePath: string) =>
+    ipcRenderer.invoke('media:checkFileExists', filePath),
+  saveVoiceNote: (noteId: string, buffer: Uint8Array) =>
+    ipcRenderer.invoke('media:saveVoiceNote', noteId, buffer),
+  deleteVoiceNote: (filePath: string) =>
+    ipcRenderer.invoke('media:deleteVoiceNote', filePath),
+
+  // Library & Projects
+  loadLibrary: () => ipcRenderer.invoke('library:load'),
+  saveLibrary: (data: LibraryDatabase) => ipcRenderer.invoke('library:save', data),
+  openVideoDialog: () => ipcRenderer.invoke('dialog:openVideo'),
+  relocateFileDialog: () => ipcRenderer.invoke('dialog:relocateFile'),
+  openProjectDialog: () => ipcRenderer.invoke('project:openDialog'),
+  readProjectFile: (filePath: string) =>
+    ipcRenderer.invoke('project:readFile', filePath),
+  saveProject: (filePath: string, project: AnimStudyProject) =>
+    ipcRenderer.invoke('project:save', filePath, project),
+  saveProjectAsDialog: (defaultName: string, project: AnimStudyProject) =>
+    ipcRenderer.invoke('project:saveAsDialog', defaultName, project),
+
+  // App Utility — reliable Windows Explorer drag-and-drop file paths
+  getPathForFile: (file: File) => {
+    try {
+      return webUtils.getPathForFile(file);
+    } catch {
+      return '';
+    }
+  },
+});

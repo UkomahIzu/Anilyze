@@ -1,0 +1,60 @@
+import type {
+  AnimStudyProject,
+  LibraryDatabase,
+  ShortcutStatus,
+  VideoProbeResult,
+} from './models';
+
+export interface AnilyzeAPI {
+  // Window & Overlay
+  setOverlayMode: (enabled: boolean) => Promise<boolean>;
+  setOpacity: (opacity: number) => Promise<number>;
+  setClickThrough: (enabled: boolean) => Promise<boolean>;
+  toggleFullscreen: () => Promise<boolean>;
+  minimizeWindow: () => Promise<void>;
+  maximizeWindow: () => Promise<boolean>;
+  closeWindow: () => Promise<void>;
+  confirmCloseWindow: () => Promise<void>;
+  isMaximized: () => Promise<boolean>;
+  getWindowBounds: () => Promise<{ x: number; y: number; width: number; height: number }>;
+  setWindowPosition: (x: number, y: number) => void;
+  getShortcutStatus: () => Promise<ShortcutStatus>;
+  onOverlayToggle: (cb: (enabled: boolean) => void) => () => void;
+  onClickThroughToggle: (cb: (enabled: boolean) => void) => () => void;
+  onMaximizedChange: (cb: (maximized: boolean) => void) => () => void;
+  onCloseRequested: (cb: () => void) => () => void;
+
+  // Media / FFmpeg
+  probeVideo: (filePath: string) => Promise<VideoProbeResult>;
+  generateThumbnail: (videoId: string, filePath: string) => Promise<string | null>;
+  ensurePlayableProxy: (videoId: string, filePath: string) => Promise<string | null>;
+  buildReverseProxy: (videoId: string, filePath: string) => Promise<string | null>;
+  getMediaUrl: (filePath: string) => string;
+  checkFileExists: (filePath: string) => Promise<boolean>;
+  saveVoiceNote: (noteId: string, buffer: Uint8Array) => Promise<string | null>;
+  deleteVoiceNote: (filePath: string) => Promise<boolean>;
+
+  // Library & Projects
+  loadLibrary: () => Promise<LibraryDatabase>;
+  saveLibrary: (data: LibraryDatabase) => Promise<boolean>;
+  openVideoDialog: () => Promise<string[]>;
+  relocateFileDialog: () => Promise<string | null>;
+  openProjectDialog: () => Promise<{ filePath: string; project: AnimStudyProject } | null>;
+  readProjectFile: (filePath: string) => Promise<AnimStudyProject | null>;
+  saveProject: (filePath: string, project: AnimStudyProject) => Promise<boolean>;
+  saveProjectAsDialog: (
+    defaultName: string,
+    project: AnimStudyProject
+  ) => Promise<string | null>;
+
+  // App Utility
+  getPathForFile: (file: File) => string;
+}
+
+declare global {
+  interface Window {
+    anilyzeAPI: AnilyzeAPI;
+  }
+}
+
+export {};

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <!-- Bold flat 2D geometric "A" monogram for Anilyze -->
+  <!-- Left leg -->
+  <polygon points="214,68 274,68 154,444 82,444" fill="#F3F4F6" />
+  <!-- Right leg -->
+  <polygon points="238,68 298,68 430,444 356,444" fill="#F3F4F6" />
+  <!-- Flat amber-gold play-chevron / keyframe crossbar -->
+  <polygon points="212,284 316,338 212,392" fill="#F59E0B" />
+  <!-- Crisp cyan keyframe diamond accent at apex -->
+  <polygon points="256,28 286,58 256,88 226,58" fill="#38BDF8" />
+</svg>
