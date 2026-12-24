@@ -370,12 +370,17 @@ export const useUIStore = create<UIState>((set, get) => ({
 
   syncOverlayState: (enabled) => {
     if (enabled) {
+      const targetOpacity = Math.max(
+        0.2,
+        Math.min(1, get().sceneSettings.defaultOverlayOpacity ?? 1)
+      );
       set((s) => ({
         overlayMode: true,
-        opacity: 1,
+        opacity: targetOpacity,
         sidebarOpenBeforeOverlay: s.sidebarOpen,
         sidebarOpen: false,
       }));
+      window.anilyzeAPI.setOpacity(targetOpacity);
     } else {
       set((s) => ({
         overlayMode: false,
@@ -394,7 +399,11 @@ export const useUIStore = create<UIState>((set, get) => ({
   },
 
   setOverlayMode: async (enabled) => {
-    const result = await window.anilyzeAPI.setOverlayMode(enabled);
+    const targetOpacity = get().sceneSettings.defaultOverlayOpacity ?? 1;
+    const result = await window.anilyzeAPI.setOverlayMode(
+      enabled,
+      enabled ? targetOpacity : 1
+    );
     get().syncOverlayState(result);
   },
 

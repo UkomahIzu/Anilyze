@@ -143,9 +143,14 @@ export async function openProjectDialog(
     : await dialog.showOpenDialog(options);
   if (result.canceled || result.filePaths.length === 0) return null;
   const filePath = result.filePaths[0];
-  const raw = await fs.promises.readFile(filePath, 'utf-8');
-  const project = JSON.parse(raw) as AnimStudyProject;
-  return { filePath, project };
+  try {
+    const raw = await fs.promises.readFile(filePath, 'utf-8');
+    const project = JSON.parse(raw) as AnimStudyProject;
+    return { filePath, project };
+  } catch (err) {
+    console.error('[Anilyze] Failed to parse selected project file:', err);
+    return null;
+  }
 }
 
 export async function readProjectFile(
@@ -190,4 +195,80 @@ export async function saveProjectAsDialog(
   if (result.canceled || !result.filePath) return null;
   const ok = await saveProject(result.filePath, project);
   return ok ? result.filePath : null;
+}
+
+const CACHE_SUBDIRS = ['thumbnails', 'proxies', 'reverse-cache'] as const;
+
+async function getDirectorySizeBytes(dirPath: string): Promise<{
+  bytes: number;
+  fileCount: number;
+}> {
+  if (!fs.existsSync(dirPath)) return { bytes: 0, fileCount: 0 };
+  let bytes = 0;
+  let fileCount = 0;
+  try {
+    const entries = await fs.promises.readdir(dirPath, { withFileTypes: true });
+    for (const entry of entries) {
+      const full = path.join(dirPath, entry.name);
+      if (entry.isFile()) {
+        const stat = await fs.promises.stat(full);
+        bytes += stat.size;
+        fileCount += 1;
+      } else if (entry.isDirectory()) {
+        const sub = await getDirectorySizeBytes(full);
+        bytes += sub.bytes;
+        fileCount += sub.fileCount;
+      }
+    }
+  } catch {
+    // ignore unreadable entries
+  }
+  return { bytes, fileCount };
+}
+
+export async function getMediaCacheStats(): Promise<{
+  bytes: number;
+  fileCount: number;
+}> {
+  const base = app.getPath('userData');
+  let bytes = 0;
+  let fileCount = 0;
+  for (const sub of CACHE_SUBDIRS) {
+    const res = await getDirectorySizeBytes(path.join(base, sub));
+    bytes += res.bytes;
+    fileCount += res.fileCount;
+  }
+  return { bytes, fileCount };
+}
+
+export async function clearMediaCache(): Promise<{
+  freedBytes: number;
+  deletedFiles: number;
+}> {
+  const before = await getMediaCacheStats();
+  const base = app.getPath('userData');
+  for (const sub of CACHE_SUBDIRS) {
+    const dir = path.join(base, sub);
+    if (!fs.existsSync(dir)) continue;
+    try {
+      const entries = await fs.promises.readdir(dir);
+      for (const name of entries) {
+        try {
+          await fs.promises.rm(path.join(dir, name), {
+            recursive: true,
+            force: true,
+          });
+        } catch {
+          // skip locked files currently in use
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }
+  const after = await getMediaCacheStats();
+  return {
+    freedBytes: Math.max(0, before.bytes - after.bytes),
+    deletedFiles: Math.max(0, before.fileCount - after.fileCount),
+  };
 }

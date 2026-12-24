@@ -173,6 +173,15 @@ export const BoardView: React.FC = () => {
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
+      const ui = useUIStore.getState();
+      if (
+        ui.sceneSettingsOpen ||
+        ui.pendingUnsavedAction ||
+        ui.editingBoardItemId ||
+        ui.importQueue.length > 0
+      ) {
+        return;
+      }
       if (isInputFocused()) return;
       if (e.key === 'Escape' && contextMenu) {
         setContextMenu(null);

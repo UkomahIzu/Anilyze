@@ -8,6 +8,7 @@ import {
   RotateCcw,
   Settings,
   Sliders,
+  Trash2,
   X,
 } from 'lucide-react';
 import { ColorPickerPopover } from '@/components/ColorPickerPopover';
@@ -84,6 +85,35 @@ export const SceneSettingsModal: React.FC = () => {
   const [recordingKey, setRecordingKey] = useState<
     keyof SceneSettings['keybindings'] | null
   >(null);
+  const [cacheStats, setCacheStats] = useState<{
+    bytes: number;
+    fileCount: number;
+  } | null>(null);
+  const [clearingCache, setClearingCache] = useState(false);
+
+  useEffect(() => {
+    if (!sceneSettingsOpen || activeTab !== 'performance') return;
+    window.anilyzeAPI.getMediaCacheStats().then(setCacheStats);
+  }, [sceneSettingsOpen, activeTab]);
+
+  const handleClearMediaCache = async () => {
+    if (clearingCache) return;
+    setClearingCache(true);
+    try {
+      const res = await window.anilyzeAPI.clearMediaCache();
+      const refreshed = await window.anilyzeAPI.getMediaCacheStats();
+      setCacheStats(refreshed);
+      const freedMb = (res.freedBytes / (1024 * 1024)).toFixed(1);
+      showToast(
+        res.deletedFiles > 0
+          ? `Cleared ${res.deletedFiles} cached files (${freedMb} MB freed)`
+          : 'Media cache is already clean',
+        'success'
+      );
+    } finally {
+      setClearingCache(false);
+    }
+  };
 
   useEffect(() => {
     if (!sceneSettingsOpen) return;
@@ -422,6 +452,33 @@ export const SceneSettingsModal: React.FC = () => {
                     <option value="1x">1x (Max Performance)</option>
                     <option value="2x">2x (Ultra Crisp)</option>
                   </select>
+                </div>
+
+                {/* Clear Media Cache */}
+                <div className="flex items-center justify-between gap-3 pt-3 border-t border-studio-border">
+                  <div>
+                    <div className="font-medium text-studio-text">
+                      Temporary Media Cache
+                    </div>
+                    <div className="text-[11px] text-studio-muted">
+                      Cached thumbnails, transcoded proxies, and reverse-play files. Clearing never touches your original videos or saved projects.
+                    </div>
+                    {cacheStats && (
+                      <div className="text-[11px] font-mono text-studio-accent mt-1">
+                        {(cacheStats.bytes / (1024 * 1024)).toFixed(1)} MB across{' '}
+                        {cacheStats.fileCount}{' '}
+                        {cacheStats.fileCount === 1 ? 'file' : 'files'}
+                      </div>
+                    )}
+                  </div>
+                  <button
+                    onClick={handleClearMediaCache}
+                    disabled={clearingCache || (cacheStats !== null && cacheStats.fileCount === 0)}
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium bg-studio-bg hover:bg-red-500/20 border border-studio-border hover:border-red-500/40 text-studio-text hover:text-red-300 disabled:opacity-40 transition-colors shrink-0"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>{clearingCache ? 'Clearing...' : 'Clear Cache'}</span>
+                  </button>
                 </div>
               </div>
             )}

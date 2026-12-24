@@ -115,7 +115,7 @@ export const StudyView: React.FC = () => {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const pendingSeekTimeRef = useRef<number | null>(null);
 
-  const [durationSec, setDurationSec] = useState(
+  const [rawDurationSec, setRawDurationSec] = useState(
     activeStudyTarget?.durationSec || 0
   );
   const [videoDims, setVideoDims] = useState({
@@ -151,6 +151,8 @@ export const StudyView: React.FC = () => {
   const [compareTitle, setCompareTitle] = useState<string>('');
   const [compareFrameOffset, setCompareFrameOffset] = useState(0);
   const [compareDuration, setCompareDuration] = useState(0);
+  const [compareTrimStart, setCompareTrimStart] = useState(0);
+  const [compareTrimEnd, setCompareTrimEnd] = useState<number | null>(null);
   const [compareDragOver, setCompareDragOver] = useState(false);
   const compareVideoRef = useRef<HTMLVideoElement | null>(null);
   const comparePendingSeekRef = useRef<number | null>(null);
@@ -162,6 +164,8 @@ export const StudyView: React.FC = () => {
       setCompareTitle(getFileNameWithoutExt(paths[0]));
       setCompareFrameOffset(0);
       setCompareDuration(0);
+      setCompareTrimStart(0);
+      setCompareTrimEnd(null);
     }
   };
 
@@ -170,6 +174,8 @@ export const StudyView: React.FC = () => {
     setCompareTitle('');
     setCompareFrameOffset(0);
     setCompareDuration(0);
+    setCompareTrimStart(0);
+    setCompareTrimEnd(null);
     comparePendingSeekRef.current = null;
   };
 
@@ -188,6 +194,8 @@ export const StudyView: React.FC = () => {
           setCompareTitle(video.title || getFileNameWithoutExt(video.filePath));
           setCompareFrameOffset(0);
           setCompareDuration(0);
+          setCompareTrimStart(video.trimStartSec ?? 0);
+          setCompareTrimEnd(video.trimEndSec ?? null);
           return;
         }
       } catch {
@@ -204,6 +212,8 @@ export const StudyView: React.FC = () => {
         setCompareTitle(getFileNameWithoutExt(filePath));
         setCompareFrameOffset(0);
         setCompareDuration(0);
+        setCompareTrimStart(0);
+        setCompareTrimEnd(null);
         return;
       }
     }
@@ -240,16 +250,45 @@ export const StudyView: React.FC = () => {
 
   const detectedFps = activeStudyTarget?.detectedFps || 24;
   const effectiveFps = getEffectiveFps(study?.fpsOverride, detectedFps);
+
+  // Respect trimmed clip bounds (frame 0 = trimStartSec, last frame = trimEndSec)
+  const trimStartSec = Math.max(
+    0,
+    Math.min(
+      activeStudyTarget?.trimStartSec ?? 0,
+      rawDurationSec > 0
+        ? Math.max(0, rawDurationSec - 0.05)
+        : activeStudyTarget?.trimStartSec ?? 0
+    )
+  );
+  const trimEndSec =
+    activeStudyTarget?.trimEndSec != null &&
+    activeStudyTarget.trimEndSec > trimStartSec
+      ? rawDurationSec > 0
+        ? Math.min(activeStudyTarget.trimEndSec, rawDurationSec)
+        : activeStudyTarget.trimEndSec
+      : rawDurationSec;
+  const durationSec = Math.max(0, trimEndSec - trimStartSec);
   const totalFrames = getTotalFrames(durationSec, effectiveFps);
 
-  // Sync comparison video frame-for-frame with master Study Mode playhead
+  // Sync comparison video frame-for-frame with master Study Mode playhead (respecting trim bounds)
   useEffect(() => {
     if (!compareEnabled || !compareFilePath) return;
     const cv = compareVideoRef.current;
     if (!cv || compareDuration <= 0) return;
 
+    const cStart = Math.max(
+      0,
+      Math.min(compareTrimStart, Math.max(0, compareDuration - 0.05))
+    );
+    const cEnd =
+      compareTrimEnd != null && compareTrimEnd > cStart
+        ? Math.min(compareTrimEnd, compareDuration)
+        : compareDuration;
+    const cSpan = Math.max(0.01, cEnd - cStart);
+
     const targetFrame = Math.max(0, currentFrame + compareFrameOffset);
-    const targetTime = frameToTime(targetFrame, effectiveFps, compareDuration);
+    const targetTime = cStart + frameToTime(targetFrame, effectiveFps, cSpan);
 
     if (cv.seeking) {
       comparePendingSeekRef.current = targetTime;
@@ -266,6 +305,8 @@ export const StudyView: React.FC = () => {
     compareFrameOffset,
     effectiveFps,
     compareDuration,
+    compareTrimStart,
+    compareTrimEnd,
   ]);
   const playbackSpeed = study?.playbackSpeed ?? 1;
 
@@ -285,7 +326,7 @@ export const StudyView: React.FC = () => {
     setMode('board');
   }, [closeStudy, setMode]);
 
-  // Coalesced frame-accurate seek helper
+  // Coalesced frame-accurate seek helper (mapped into trimStartSec..trimEndSec)
   const seekToFrame = useCallback(
     (targetFrame: number) => {
       const clamped = clampFrame(targetFrame, totalFrames);
@@ -294,10 +335,11 @@ export const StudyView: React.FC = () => {
       const v = videoRef.current;
       if (!v || !Number.isFinite(durationSec) || durationSec <= 0) return;
 
-      const origTime = frameToTime(clamped, effectiveFps, durationSec);
+      const relTime = frameToTime(clamped, effectiveFps, durationSec);
+      const sourceTime = trimStartSec + relTime;
       const mediaTime = useReverseProxyVideo
-        ? Math.max(0, Math.min(durationSec, durationSec - origTime))
-        : origTime;
+        ? Math.max(0, Math.min(rawDurationSec, rawDurationSec - sourceTime))
+        : sourceTime;
 
       if (v.seeking) {
         pendingSeekTimeRef.current = mediaTime;
@@ -306,7 +348,14 @@ export const StudyView: React.FC = () => {
         v.currentTime = mediaTime;
       }
     },
-    [totalFrames, durationSec, effectiveFps, useReverseProxyVideo]
+    [
+      totalFrames,
+      durationSec,
+      rawDurationSec,
+      trimStartSec,
+      effectiveFps,
+      useReverseProxyVideo,
+    ]
   );
 
   const stepFrames = useCallback(
@@ -359,10 +408,11 @@ export const StudyView: React.FC = () => {
   useEffect(() => {
     const v = videoRef.current;
     if (!v || durationSec <= 0) return;
-    const origTime = frameToTime(currentFrame, effectiveFps, durationSec);
+    const relTime = frameToTime(currentFrame, effectiveFps, durationSec);
+    const sourceTime = trimStartSec + relTime;
     const mediaTime = useReverseProxyVideo
-      ? Math.max(0, Math.min(durationSec, durationSec - origTime))
-      : origTime;
+      ? Math.max(0, Math.min(rawDurationSec, rawDurationSec - sourceTime))
+      : sourceTime;
     const onLoaded = () => {
       v.currentTime = mediaTime;
       if (isPlaying) {
@@ -429,10 +479,11 @@ export const StudyView: React.FC = () => {
           setCurrentFrame(activeFrame);
 
           if (v.readyState >= 2 && durationSec > 0 && !v.seeking) {
-            const origTime = frameToTime(activeFrame, effectiveFps, durationSec);
+            const relTime = frameToTime(activeFrame, effectiveFps, durationSec);
+            const sourceTime = trimStartSec + relTime;
             v.currentTime = useReverseProxyVideo
-              ? Math.max(0, Math.min(durationSec, durationSec - origTime))
-              : origTime;
+              ? Math.max(0, Math.min(rawDurationSec, rawDurationSec - sourceTime))
+              : sourceTime;
           }
         }
 
@@ -443,29 +494,50 @@ export const StudyView: React.FC = () => {
       return () => cancelAnimationFrame(rafId);
     }
 
+    const startSourceTime = trimStartSec + startTime;
+    const endSourceTime = trimStartSec + endTime;
+
     // Native playback path (Forward OR Tier-2 Cached Reverse Proxy on 1s)
     if (!isReversed || useReverseProxyVideo) {
+      if (!useReverseProxyVideo) {
+        if (v.currentTime < startSourceTime - 0.01 || v.currentTime >= endSourceTime - 0.01) {
+          v.currentTime = startSourceTime;
+        }
+      } else {
+        const curSource = Math.max(0, rawDurationSec - v.currentTime);
+        if (curSource <= startSourceTime + 0.01 || curSource > endSourceTime + 0.01) {
+          v.currentTime = Math.max(0, rawDurationSec - endSourceTime);
+        }
+      }
+
       v.playbackRate = playbackSpeed;
       v.play().catch(() => setIsPlaying(false));
 
       let rafId = 0;
       const tick = () => {
         if (v.readyState >= 2 && durationSec > 0) {
-          const origTime = useReverseProxyVideo
-            ? Math.max(0, durationSec - v.currentTime)
+          const sourceTime = useReverseProxyVideo
+            ? Math.max(0, rawDurationSec - v.currentTime)
             : v.currentTime;
-          const frame = clampFrame(timeToFrame(origTime, effectiveFps), totalFrames);
+          const relTime = Math.max(
+            0,
+            Math.min(durationSec, sourceTime - trimStartSec)
+          );
+          const frame = clampFrame(
+            timeToFrame(relTime, effectiveFps),
+            totalFrames
+          );
           setCurrentFrame(frame);
 
           if (!useReverseProxyVideo) {
-            if (origTime >= endTime - 0.004 || frame >= endFrame) {
-              v.currentTime = startTime;
+            if (sourceTime >= endSourceTime - 0.004 || frame >= endFrame) {
+              v.currentTime = startSourceTime;
               setCurrentFrame(startFrame);
             }
           } else {
             // In reverse proxy, moving forward in proxy moves backward in original time
-            if (origTime <= startTime + 0.004 || frame <= startFrame) {
-              v.currentTime = Math.max(0, durationSec - endTime);
+            if (sourceTime <= startSourceTime + 0.004 || frame <= startFrame) {
+              v.currentTime = Math.max(0, rawDurationSec - endSourceTime);
               setCurrentFrame(endFrame);
             }
           }
@@ -499,7 +571,8 @@ export const StudyView: React.FC = () => {
         setCurrentFrame(nextFrame);
 
         if (!v.seeking) {
-          v.currentTime = frameToTime(nextFrame, effectiveFps, durationSec);
+          v.currentTime =
+            trimStartSec + frameToTime(nextFrame, effectiveFps, durationSec);
         }
       }
       rafId = requestAnimationFrame(stepReverse);
@@ -514,6 +587,8 @@ export const StudyView: React.FC = () => {
     playbackSpeed,
     effectiveFps,
     durationSec,
+    rawDurationSec,
+    trimStartSec,
     totalFrames,
     study?.loopInFrame,
     study?.loopOutFrame,
@@ -558,7 +633,18 @@ export const StudyView: React.FC = () => {
 
   // Study Mode Keyboard Shortcuts (PRD Section 4)
   useEffect(() => {
+    const isModalOpen = () => {
+      const ui = useUIStore.getState();
+      return Boolean(
+        ui.sceneSettingsOpen ||
+          ui.pendingUnsavedAction ||
+          ui.editingBoardItemId ||
+          ui.importQueue.length > 0
+      );
+    };
+
     const onKeyDown = (e: KeyboardEvent) => {
+      if (isModalOpen()) return;
       const el = document.activeElement;
       const isTyping =
         el instanceof HTMLInputElement ||
@@ -652,6 +738,7 @@ export const StudyView: React.FC = () => {
     };
 
     const onKeyUp = (e: KeyboardEvent) => {
+      if (isModalOpen()) return;
       if (e.code === 'Space') {
         setSpacePanning(false);
         const el = document.activeElement;
@@ -822,6 +909,7 @@ export const StudyView: React.FC = () => {
       videoWidth={videoDims.width}
       videoHeight={videoDims.height}
       durationSec={durationSec}
+      trimStartSec={trimStartSec}
       fps={effectiveFps}
       totalFrames={totalFrames}
       muted={muted}
@@ -838,7 +926,22 @@ export const StudyView: React.FC = () => {
       onLoadedMetadata={(e) => {
         const v = e.currentTarget;
         if (Number.isFinite(v.duration) && v.duration > 0) {
-          setDurationSec(v.duration);
+          setRawDurationSec(v.duration);
+          const initTrimStart = Math.max(
+            0,
+            Math.min(activeStudyTarget?.trimStartSec ?? 0, Math.max(0, v.duration - 0.05))
+          );
+          const initTrimEnd =
+            activeStudyTarget?.trimEndSec != null &&
+            activeStudyTarget.trimEndSec > initTrimStart
+              ? Math.min(activeStudyTarget.trimEndSec, v.duration)
+              : v.duration;
+          const initClipDur = Math.max(0, initTrimEnd - initTrimStart);
+          const relTime = frameToTime(currentFrame, effectiveFps, initClipDur);
+          const sourceTime = initTrimStart + relTime;
+          v.currentTime = useReverseProxyVideo
+            ? Math.max(0, Math.min(v.duration, v.duration - sourceTime))
+            : sourceTime;
         }
         if (v.videoWidth > 0 && v.videoHeight > 0) {
           setVideoDims({ width: v.videoWidth, height: v.videoHeight });
@@ -873,6 +976,58 @@ export const StudyView: React.FC = () => {
       }}
       spacePanning={spacePanning}
     />
+  );
+
+  const playbackClusterEl = (
+    <div className="flex items-center gap-1">
+      <button
+        onClick={() => stepFrames(-5 * studyStepCadence)}
+        title={`Step -${5 * studyStepCadence} frames (Shift+Left)`}
+        className="p-1.5 rounded bg-studio-panel hover:bg-studio-elevated border border-studio-border text-studio-muted hover:text-studio-text transition-colors"
+      >
+        <ChevronFirst className="w-4 h-4" />
+      </button>
+      <button
+        onClick={() => stepFrames(-studyStepCadence)}
+        title={`Step -${studyStepCadence} frame(s) (Left / ,)`}
+        className="p-1.5 rounded bg-studio-panel hover:bg-studio-elevated border border-studio-border text-studio-muted hover:text-studio-text transition-colors"
+      >
+        <ChevronLeft className="w-4 h-4" />
+      </button>
+
+      <button
+        onClick={togglePlay}
+        title="Play / Pause (Space)"
+        className="mx-0.5 px-3.5 py-1.5 rounded-md bg-studio-accent hover:bg-studio-accentHover text-studio-bg font-semibold flex items-center gap-1.5 text-xs transition-colors shadow"
+      >
+        {isPlaying ? (
+          <>
+            <Pause className="w-4 h-4" />
+            <span>Pause</span>
+          </>
+        ) : (
+          <>
+            <Play className="w-4 h-4" />
+            <span>Play</span>
+          </>
+        )}
+      </button>
+
+      <button
+        onClick={() => stepFrames(studyStepCadence)}
+        title={`Step +${studyStepCadence} frame(s) (Right / .)`}
+        className="p-1.5 rounded bg-studio-panel hover:bg-studio-elevated border border-studio-border text-studio-muted hover:text-studio-text transition-colors"
+      >
+        <ChevronRight className="w-4 h-4" />
+      </button>
+      <button
+        onClick={() => stepFrames(5 * studyStepCadence)}
+        title={`Step +${5 * studyStepCadence} frames (Shift+Right)`}
+        className="p-1.5 rounded bg-studio-panel hover:bg-studio-elevated border border-studio-border text-studio-muted hover:text-studio-text transition-colors"
+      >
+        <ChevronLast className="w-4 h-4" />
+      </button>
+    </div>
   );
 
   const transportEl = (
@@ -915,7 +1070,7 @@ export const StudyView: React.FC = () => {
         )}
       </div>
 
-      {/* Center: Frame Stepping & Play/Pause + On 1s/2s/3s Cadence */}
+      {/* Center: On 1s/2s/3s Cadence (+ Frame Stepping & Play/Pause in Landscape mode) */}
       <div className="flex items-center gap-1">
         <div
           className="flex items-center bg-studio-bg border border-studio-border rounded p-0.5 mr-1 text-[10px] font-mono"
@@ -936,53 +1091,7 @@ export const StudyView: React.FC = () => {
           ))}
         </div>
 
-        <button
-          onClick={() => stepFrames(-5 * studyStepCadence)}
-          title={`Step -${5 * studyStepCadence} frames (Shift+Left)`}
-          className="p-1.5 rounded bg-studio-panel hover:bg-studio-elevated border border-studio-border text-studio-muted hover:text-studio-text transition-colors"
-        >
-          <ChevronFirst className="w-4 h-4" />
-        </button>
-        <button
-          onClick={() => stepFrames(-studyStepCadence)}
-          title={`Step -${studyStepCadence} frame(s) (Left / ,)`}
-          className="p-1.5 rounded bg-studio-panel hover:bg-studio-elevated border border-studio-border text-studio-muted hover:text-studio-text transition-colors"
-        >
-          <ChevronLeft className="w-4 h-4" />
-        </button>
-
-        <button
-          onClick={togglePlay}
-          title="Play / Pause (Space)"
-          className="mx-0.5 px-3.5 py-1.5 rounded-md bg-studio-accent hover:bg-studio-accentHover text-studio-bg font-semibold flex items-center gap-1.5 text-xs transition-colors shadow"
-        >
-          {isPlaying ? (
-            <>
-              <Pause className="w-4 h-4" />
-              <span>Pause</span>
-            </>
-          ) : (
-            <>
-              <Play className="w-4 h-4" />
-              <span>Play</span>
-            </>
-          )}
-        </button>
-
-        <button
-          onClick={() => stepFrames(studyStepCadence)}
-          title={`Step +${studyStepCadence} frame(s) (Right / .)`}
-          className="p-1.5 rounded bg-studio-panel hover:bg-studio-elevated border border-studio-border text-studio-muted hover:text-studio-text transition-colors"
-        >
-          <ChevronRight className="w-4 h-4" />
-        </button>
-        <button
-          onClick={() => stepFrames(5 * studyStepCadence)}
-          title={`Step +${5 * studyStepCadence} frames (Shift+Right)`}
-          className="p-1.5 rounded bg-studio-panel hover:bg-studio-elevated border border-studio-border text-studio-muted hover:text-studio-text transition-colors"
-        >
-          <ChevronLast className="w-4 h-4" />
-        </button>
+        {!isPortraitLayout && playbackClusterEl}
       </div>
 
       {/* Right: Speed Presets + Mute */}
@@ -1099,6 +1208,8 @@ export const StudyView: React.FC = () => {
               setCompareTitle(found?.title || getFileNameWithoutExt(path));
               setCompareFrameOffset(0);
               setCompareDuration(0);
+              setCompareTrimStart(found?.trimStartSec ?? 0);
+              setCompareTrimEnd(found?.trimEndSec ?? null);
             }}
             className="bg-studio-bg border border-studio-border rounded px-2 py-0.5 text-[11px] text-studio-text outline-none max-w-[150px] truncate"
           >
@@ -1188,11 +1299,22 @@ export const StudyView: React.FC = () => {
                 const v = e.currentTarget;
                 if (Number.isFinite(v.duration) && v.duration > 0) {
                   setCompareDuration(v.duration);
-                  v.currentTime = frameToTime(
-                    Math.max(0, currentFrame + compareFrameOffset),
-                    effectiveFps,
-                    v.duration
+                  const cStart = Math.max(
+                    0,
+                    Math.min(compareTrimStart, Math.max(0, v.duration - 0.05))
                   );
+                  const cEnd =
+                    compareTrimEnd != null && compareTrimEnd > cStart
+                      ? Math.min(compareTrimEnd, v.duration)
+                      : v.duration;
+                  const cSpan = Math.max(0.01, cEnd - cStart);
+                  v.currentTime =
+                    cStart +
+                    frameToTime(
+                      Math.max(0, currentFrame + compareFrameOffset),
+                      effectiveFps,
+                      cSpan
+                    );
                 }
               }}
               onSeeked={() => {
@@ -1408,10 +1530,13 @@ export const StudyView: React.FC = () => {
       )}
 
       {isPortraitLayout ? (
-        /* PORTRAIT LAYOUT: Full-Height Vertical Video Stage (Left) + Resizable Side Controls & Timeline Panel (Right) */
+        /* PORTRAIT LAYOUT: Full-Height Vertical Video Stage + Bottom Play/Step Controls (Left) + Resizable Side Controls & Timeline Panel (Right) */
         <div className="flex-1 min-h-0 flex overflow-hidden">
           <div className="flex-1 min-w-0 h-full flex flex-col overflow-hidden">
             {stageWithCompareEl}
+            <div className="px-3 py-2 bg-studio-surface border-t border-studio-border flex items-center justify-center shrink-0">
+              {playbackClusterEl}
+            </div>
           </div>
           <aside
             style={{ width: `${portraitPanelWidth}px` }}

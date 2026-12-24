@@ -12,7 +12,9 @@ import {
 } from './mediaService';
 import {
   checkFileExists,
+  clearMediaCache,
   deleteVoiceNote,
+  getMediaCacheStats,
   loadLibrary,
   openProjectDialog,
   openVideoDialog,
@@ -26,18 +28,21 @@ import {
 
 export interface WindowController {
   getWindow: () => BrowserWindow | null;
-  setOverlayMode: (enabled: boolean) => boolean;
+  setOverlayMode: (enabled: boolean, targetOpacity?: number) => boolean;
   setOpacity: (opacity: number) => number;
   setClickThrough: (enabled: boolean) => boolean;
   toggleFullscreen: () => boolean;
   getShortcutStatus: () => ShortcutStatus;
+  consumePendingProjectFile: () => string | null;
   forceCloseWindow: () => void;
 }
 
 export function registerIpcHandlers(controller: WindowController): void {
   // Window & Overlay
-  ipcMain.handle('window:setOverlayMode', (_e, enabled: boolean) =>
-    controller.setOverlayMode(enabled)
+  ipcMain.handle(
+    'window:setOverlayMode',
+    (_e, enabled: boolean, targetOpacity?: number) =>
+      controller.setOverlayMode(enabled, targetOpacity)
   );
   ipcMain.handle('window:setOpacity', (_e, opacity: number) =>
     controller.setOpacity(opacity)
@@ -127,4 +132,11 @@ export function registerIpcHandlers(controller: WindowController): void {
     (_e, defaultName: string, project: AnimStudyProject) =>
       saveProjectAsDialog(controller.getWindow(), defaultName, project)
   );
+  ipcMain.handle('project:consumePendingFile', () =>
+    controller.consumePendingProjectFile()
+  );
+
+  // Media Cache Management
+  ipcMain.handle('cache:getStats', () => getMediaCacheStats());
+  ipcMain.handle('cache:clear', () => clearMediaCache());
 }

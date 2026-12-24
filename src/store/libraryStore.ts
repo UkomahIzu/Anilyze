@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { useProjectStore } from '@/store/projectStore';
 import { useUIStore } from '@/store/uiStore';
 import type {
   BoardReference,
@@ -82,6 +83,18 @@ interface LibraryState {
   moveVideoToFolder: (videoId: string, folderId: string | null) => Promise<void>;
   removeVideo: (videoId: string) => Promise<void>;
   relocateVideo: (videoId: string) => Promise<void>;
+  syncRelocatedVideo: (
+    oldFilePath: string,
+    newFilePath: string,
+    probe: {
+      detectedFps: number;
+      durationSec: number;
+      width: number;
+      height: number;
+      format?: string;
+    },
+    videoId?: string
+  ) => Promise<void>;
   refreshMissingFiles: () => Promise<void>;
 }
 
@@ -201,6 +214,7 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
       createdAt: Date.now(),
     };
     set((s) => ({ folders: [...s.folders, folder] }));
+    useProjectStore.getState().markDirty();
     await get().persist();
     return folder;
   },
@@ -213,6 +227,7 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
         f.id === folderId ? { ...f, name: trimmed } : f
       ),
     }));
+    useProjectStore.getState().markDirty();
     await get().persist();
   },
 
@@ -234,6 +249,7 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
       selectedFolderId:
         selectedFolderId && toDelete.has(selectedFolderId) ? null : selectedFolderId,
     });
+    useProjectStore.getState().markDirty();
     await get().persist();
   },
 
@@ -329,6 +345,7 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
     };
 
     set((s) => ({ videos: [item, ...s.videos] }));
+    useProjectStore.getState().markDirty();
     await get().persist();
 
     if (!['mp4', 'webm'].includes(item.format)) {
@@ -399,6 +416,7 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
     set((s) => ({
       videos: s.videos.map((v) => (v.id === videoId ? { ...v, ...patch } : v)),
     }));
+    useProjectStore.getState().markDirty();
     await get().persist();
   },
 
@@ -410,6 +428,7 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
           : v
       ),
     }));
+    useProjectStore.getState().markDirty();
     await get().persist();
   },
 
@@ -429,6 +448,7 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
           : v
       ),
     }));
+    useProjectStore.getState().markDirty();
     await get().persist();
   },
 
@@ -498,6 +518,7 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
         v.id === videoId ? { ...v, folderId } : v
       ),
     }));
+    useProjectStore.getState().markDirty();
     await get().persist();
   },
 
@@ -517,41 +538,58 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
         missingMap: nextMissing,
       };
     });
+    useProjectStore.getState().markDirty();
+    await get().persist();
+  },
+
+  syncRelocatedVideo: async (oldFilePath, newFilePath, probe, videoId) => {
+    const oldLower = oldFilePath.toLowerCase();
+    const matched = get().videos.filter(
+      (v) =>
+        (videoId && v.id === videoId) || v.filePath.toLowerCase() === oldLower
+    );
+    if (matched.length === 0) return;
+    const thumbnailPath = await window.anilyzeAPI.generateThumbnail(
+      matched[0].id,
+      newFilePath
+    );
+    set((s) => {
+      const nextMissing = { ...s.missingMap };
+      const nextVideos = s.videos.map((v) => {
+        const isMatch =
+          (videoId && v.id === videoId) || v.filePath.toLowerCase() === oldLower;
+        if (!isMatch) return v;
+        delete nextMissing[v.id];
+        return {
+          ...v,
+          filePath: newFilePath,
+          title: v.parentVideoId ? v.title : getFileNameWithoutExt(newFilePath),
+          thumbnailPath: thumbnailPath ?? v.thumbnailPath,
+          durationSec: probe.durationSec || v.durationSec,
+          detectedFps: probe.detectedFps || v.detectedFps,
+          width: probe.width || v.width,
+          height: probe.height || v.height,
+          format: probe.format || getFileExtension(newFilePath),
+          proxyPath: null,
+        };
+      });
+      return { videos: nextVideos, missingMap: nextMissing };
+    });
+    useProjectStore.getState().markDirty();
     await get().persist();
   },
 
   relocateVideo: async (videoId) => {
+    const target = get().videos.find((v) => v.id === videoId);
+    if (!target) return;
     const newPath = await window.anilyzeAPI.relocateFileDialog();
     if (!newPath) return;
 
-    const [probe, thumbnailPath] = await Promise.all([
-      window.anilyzeAPI.probeVideo(newPath),
-      window.anilyzeAPI.generateThumbnail(videoId, newPath),
-    ]);
-
-    set((s) => {
-      const nextMissing = { ...s.missingMap };
-      delete nextMissing[videoId];
-      return {
-        missingMap: nextMissing,
-        videos: s.videos.map((v) =>
-          v.id === videoId
-            ? {
-                ...v,
-                filePath: newPath,
-                title: getFileNameWithoutExt(newPath),
-                thumbnailPath: thumbnailPath ?? v.thumbnailPath,
-                durationSec: probe.durationSec || v.durationSec,
-                detectedFps: probe.detectedFps || v.detectedFps,
-                width: probe.width || v.width,
-                height: probe.height || v.height,
-                format: probe.format || getFileExtension(newPath),
-                proxyPath: null,
-              }
-            : v
-        ),
-      };
-    });
-    await get().persist();
+    const probe = await window.anilyzeAPI.probeVideo(newPath);
+    await get().syncRelocatedVideo(target.filePath, newPath, probe, videoId);
+    // Keep all matching Board cards in sync
+    useProjectStore
+      .getState()
+      .syncRelocatedFile(target.filePath, newPath, probe, videoId);
   },
 }));

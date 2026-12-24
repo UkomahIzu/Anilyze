@@ -19,6 +19,7 @@ interface StudyViewportProps {
   videoWidth: number;
   videoHeight: number;
   durationSec: number;
+  trimStartSec?: number;
   fps: number;
   totalFrames: number;
   muted: boolean;
@@ -52,6 +53,7 @@ export const StudyViewport: React.FC<StudyViewportProps> = ({
   videoWidth,
   videoHeight,
   durationSec,
+  trimStartSec = 0,
   fps,
   totalFrames,
   muted,
@@ -124,7 +126,7 @@ export const StudyViewport: React.FC<StudyViewportProps> = ({
     if (!showPrevVideoGhost) return;
     const v = prevGhostRef.current;
     if (!v) return;
-    const t = frameToTime(prevGhostFrame, fps, durationSec);
+    const t = trimStartSec + frameToTime(prevGhostFrame, fps, durationSec);
     if (v.seeking) {
       prevPendingSeekRef.current = t;
     } else {
@@ -133,14 +135,14 @@ export const StudyViewport: React.FC<StudyViewportProps> = ({
         v.currentTime = t;
       }
     }
-  }, [showPrevVideoGhost, prevGhostFrame, fps, durationSec, videoUrl]);
+  }, [showPrevVideoGhost, prevGhostFrame, fps, durationSec, trimStartSec, videoUrl]);
 
   // Sync Next Video Ghost frame
   useEffect(() => {
     if (!showNextVideoGhost) return;
     const v = nextGhostRef.current;
     if (!v) return;
-    const t = frameToTime(nextGhostFrame, fps, durationSec);
+    const t = trimStartSec + frameToTime(nextGhostFrame, fps, durationSec);
     if (v.seeking) {
       nextPendingSeekRef.current = t;
     } else {
@@ -149,7 +151,7 @@ export const StudyViewport: React.FC<StudyViewportProps> = ({
         v.currentTime = t;
       }
     }
-  }, [showNextVideoGhost, nextGhostFrame, fps, durationSec, videoUrl]);
+  }, [showNextVideoGhost, nextGhostFrame, fps, durationSec, trimStartSec, videoUrl]);
 
   const effectiveDrawingOnion = {
     ...study.onionSkin,
@@ -338,11 +340,8 @@ export const StudyViewport: React.FC<StudyViewportProps> = ({
             playsInline
             preload="auto"
             onLoadedMetadata={(e) => {
-              e.currentTarget.currentTime = frameToTime(
-                prevGhostFrame,
-                fps,
-                durationSec
-              );
+              e.currentTarget.currentTime =
+                trimStartSec + frameToTime(prevGhostFrame, fps, durationSec);
             }}
             onSeeked={() => {
               const v = prevGhostRef.current;
@@ -371,11 +370,8 @@ export const StudyViewport: React.FC<StudyViewportProps> = ({
             playsInline
             preload="auto"
             onLoadedMetadata={(e) => {
-              e.currentTarget.currentTime = frameToTime(
-                nextGhostFrame,
-                fps,
-                durationSec
-              );
+              e.currentTarget.currentTime =
+                trimStartSec + frameToTime(nextGhostFrame, fps, durationSec);
             }}
             onSeeked={() => {
               const v = nextGhostRef.current;

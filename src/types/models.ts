@@ -208,6 +208,7 @@ export interface AnimStudyProject {
   boardStrokes?: BoardStroke[];
   boardGroups?: BoardGroup[];
   boardNotes?: BoardNote[];
+  libraryStudyData?: Record<string, StudyClipData>;
   library?: {
     folders: LibraryFolder[];
     videos: LibraryVideoItem[];

@@ -46,6 +46,16 @@ export const App: React.FC = () => {
     const unsubClose = window.anilyzeAPI.onCloseRequested(() => {
       useProjectStore.getState().requestAppClose();
     });
+    const unsubOpenProject = window.anilyzeAPI.onOpenProjectFile((filePath) => {
+      useProjectStore.getState().requestOpenSceneFromPath(filePath);
+    });
+
+    // If launched by double-clicking a .animstudy file in Windows Explorer, open it immediately
+    window.anilyzeAPI.consumePendingProjectFile().then((filePath) => {
+      if (filePath) {
+        useProjectStore.getState().openSceneFromPath(filePath);
+      }
+    });
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'F11') {
@@ -70,6 +80,7 @@ export const App: React.FC = () => {
       unsubClickThrough();
       unsubMax();
       unsubClose();
+      unsubOpenProject();
       window.removeEventListener('keydown', onKeyDown);
     };
   }, [

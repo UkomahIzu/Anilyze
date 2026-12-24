@@ -1,6 +1,6 @@
 {
   "name": "anilyze",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Anilyze — Windows animation study & reference board desktop application",
   "author": "Anilyze",
   "main": "dist-electron/main.js",

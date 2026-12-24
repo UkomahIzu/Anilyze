@@ -49,10 +49,24 @@ let allowWindowClose = false;
 let isOverlayMode = false;
 let isClickThrough = false;
 let currentOpacity = 1.0;
+let pendingOpenProjectPath: string | null = null;
 let shortcutStatus: ShortcutStatus = {
   overlayShortcutRegistered: false,
   clickThroughShortcutRegistered: false,
 };
+
+function extractAnimStudyPathFromArgv(argv: string[]): string | null {
+  for (const arg of argv) {
+    if (
+      typeof arg === 'string' &&
+      arg.toLowerCase().endsWith('.animstudy') &&
+      fs.existsSync(arg)
+    ) {
+      return arg;
+    }
+  }
+  return null;
+}
 
 function getMimeType(filePath: string): string {
   const ext = path.extname(filePath).toLowerCase();
@@ -152,19 +166,23 @@ function applyOpacity(opacity: number): number {
   return currentOpacity;
 }
 
-function applyOverlayMode(enabled: boolean): boolean {
+function applyOverlayMode(enabled: boolean, targetOpacity?: number): boolean {
   if (!mainWindow || mainWindow.isDestroyed()) return false;
   if (enabled === isOverlayMode) return isOverlayMode;
 
   isOverlayMode = enabled;
 
   if (enabled) {
-    // PureRef-style Always-on-Top: stay pinned over all apps at current size & 100% opaque
+    // Always-on-Top Overlay: stay pinned over all apps using configured overlay opacity
+    const nextOpacity =
+      typeof targetOpacity === 'number'
+        ? Math.max(0.2, Math.min(1.0, targetOpacity))
+        : 1.0;
     mainWindow.setMinimumSize(300, 200);
     mainWindow.setAlwaysOnTop(true, 'screen-saver');
     mainWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
-    mainWindow.setOpacity(1.0);
-    currentOpacity = 1.0;
+    mainWindow.setOpacity(nextOpacity);
+    currentOpacity = nextOpacity;
   } else {
     // Safety guarantee: auto-disable click-through whenever exiting Overlay Mode
     if (isClickThrough) {
@@ -288,31 +306,56 @@ function createWindow(): void {
 
 app.setAppUserModelId('com.anilyze.app');
 
-app.whenReady().then(() => {
-  registerMediaProtocol();
+pendingOpenProjectPath = extractAnimStudyPathFromArgv(process.argv.slice(1));
 
-  registerIpcHandlers({
-    getWindow: () => mainWindow,
-    setOverlayMode: applyOverlayMode,
-    setOpacity: applyOpacity,
-    setClickThrough: applyClickThrough,
-    toggleFullscreen,
-    getShortcutStatus: () => shortcutStatus,
-    forceCloseWindow: () => {
-      allowWindowClose = true;
-      mainWindow?.close();
-    },
-  });
-
-  registerGlobalShortcuts();
-  createWindow();
-
-  app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) {
-      createWindow();
+const gotSingleInstanceLock = app.requestSingleInstanceLock();
+if (!gotSingleInstanceLock) {
+  app.quit();
+} else {
+  app.on('second-instance', (_event, commandLine) => {
+    const filePath = extractAnimStudyPathFromArgv(commandLine);
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.focus();
+      if (filePath) {
+        mainWindow.webContents.send('anilyze:open-project-file', filePath);
+      }
+    } else if (filePath) {
+      pendingOpenProjectPath = filePath;
     }
   });
-});
+
+  app.whenReady().then(() => {
+    registerMediaProtocol();
+
+    registerIpcHandlers({
+      getWindow: () => mainWindow,
+      setOverlayMode: applyOverlayMode,
+      setOpacity: applyOpacity,
+      setClickThrough: applyClickThrough,
+      toggleFullscreen,
+      getShortcutStatus: () => shortcutStatus,
+      consumePendingProjectFile: () => {
+        const p = pendingOpenProjectPath;
+        pendingOpenProjectPath = null;
+        return p;
+      },
+      forceCloseWindow: () => {
+        allowWindowClose = true;
+        mainWindow?.close();
+      },
+    });
+
+    registerGlobalShortcuts();
+    createWindow();
+
+    app.on('activate', () => {
+      if (BrowserWindow.getAllWindows().length === 0) {
+        createWindow();
+      }
+    });
+  });
+}
 
 app.on('will-quit', () => {
   globalShortcut.unregisterAll();

@@ -3,8 +3,8 @@ import type { AnimStudyProject, LibraryDatabase } from '../src/types/models';
 
 contextBridge.exposeInMainWorld('anilyzeAPI', {
   // Window & Overlay
-  setOverlayMode: (enabled: boolean) =>
-    ipcRenderer.invoke('window:setOverlayMode', enabled),
+  setOverlayMode: (enabled: boolean, targetOpacity?: number) =>
+    ipcRenderer.invoke('window:setOverlayMode', enabled, targetOpacity),
   setOpacity: (opacity: number) => ipcRenderer.invoke('window:setOpacity', opacity),
   setClickThrough: (enabled: boolean) =>
     ipcRenderer.invoke('window:setClickThrough', enabled),
@@ -39,6 +39,11 @@ contextBridge.exposeInMainWorld('anilyzeAPI', {
     ipcRenderer.on('anilyze:request-close', listener);
     return () => ipcRenderer.removeListener('anilyze:request-close', listener);
   },
+  onOpenProjectFile: (cb: (filePath: string) => void) => {
+    const listener = (_e: Electron.IpcRendererEvent, filePath: string) => cb(filePath);
+    ipcRenderer.on('anilyze:open-project-file', listener);
+    return () => ipcRenderer.removeListener('anilyze:open-project-file', listener);
+  },
 
   // Media / FFmpeg
   probeVideo: (filePath: string) => ipcRenderer.invoke('media:probeVideo', filePath),
@@ -69,6 +74,10 @@ contextBridge.exposeInMainWorld('anilyzeAPI', {
     ipcRenderer.invoke('project:save', filePath, project),
   saveProjectAsDialog: (defaultName: string, project: AnimStudyProject) =>
     ipcRenderer.invoke('project:saveAsDialog', defaultName, project),
+  consumePendingProjectFile: () =>
+    ipcRenderer.invoke('project:consumePendingFile'),
+  getMediaCacheStats: () => ipcRenderer.invoke('cache:getStats'),
+  clearMediaCache: () => ipcRenderer.invoke('cache:clear'),
 
   // App Utility — reliable Windows Explorer drag-and-drop file paths
   getPathForFile: (file: File) => {

@@ -7,7 +7,7 @@ import type {
 
 export interface AnilyzeAPI {
   // Window & Overlay
-  setOverlayMode: (enabled: boolean) => Promise<boolean>;
+  setOverlayMode: (enabled: boolean, targetOpacity?: number) => Promise<boolean>;
   setOpacity: (opacity: number) => Promise<number>;
   setClickThrough: (enabled: boolean) => Promise<boolean>;
   toggleFullscreen: () => Promise<boolean>;
@@ -23,6 +23,7 @@ export interface AnilyzeAPI {
   onClickThroughToggle: (cb: (enabled: boolean) => void) => () => void;
   onMaximizedChange: (cb: (maximized: boolean) => void) => () => void;
   onCloseRequested: (cb: () => void) => () => void;
+  onOpenProjectFile: (cb: (filePath: string) => void) => () => void;
 
   // Media / FFmpeg
   probeVideo: (filePath: string) => Promise<VideoProbeResult>;
@@ -46,6 +47,9 @@ export interface AnilyzeAPI {
     defaultName: string,
     project: AnimStudyProject
   ) => Promise<string | null>;
+  consumePendingProjectFile: () => Promise<string | null>;
+  getMediaCacheStats: () => Promise<{ bytes: number; fileCount: number }>;
+  clearMediaCache: () => Promise<{ freedBytes: number; deletedFiles: number }>;
 
   // App Utility
   getPathForFile: (file: File) => string;

@@ -33,6 +33,8 @@ export interface StudyTarget {
   durationSec: number;
   width: number;
   height: number;
+  trimStartSec?: number;
+  trimEndSec?: number | null;
 }
 
 export interface BoardSnapshot {
@@ -40,6 +42,14 @@ export interface BoardSnapshot {
   boardStrokes: BoardStroke[];
   boardGroups: BoardGroup[];
   boardNotes: BoardNote[];
+  libraryVideos: LibraryVideoItem[];
+}
+
+export interface StudyUndoSnapshot {
+  strokes: GreaseStroke[];
+  arcs: ArcCurve[];
+  markers: KeyframeMarker[];
+  tracks: MotionTrack[];
 }
 
 interface ProjectState {
@@ -61,10 +71,22 @@ interface ProjectState {
   clipboard: { items: BoardItem[]; note: BoardNote | null } | null;
   activeStudyTarget: StudyTarget | null;
   libraryStudyData: Record<string, StudyClipData>;
-  studyUndoStack: Array<{ strokes: GreaseStroke[]; arcs: ArcCurve[] }>;
-  studyRedoStack: Array<{ strokes: GreaseStroke[]; arcs: ArcCurve[] }>;
+  studyUndoStack: StudyUndoSnapshot[];
+  studyRedoStack: StudyUndoSnapshot[];
   missingItemFiles: Record<string, boolean>;
 
+  markDirty: () => void;
+  syncRelocatedFile: (
+    oldFilePath: string,
+    newFilePath: string,
+    probe: {
+      detectedFps: number;
+      durationSec: number;
+      width: number;
+      height: number;
+    },
+    videoId?: string
+  ) => void;
   setBoardCamera: (camera: ViewportTransform) => void;
   resetCamera: () => void;
   fitAllItems: (viewportWidth: number, viewportHeight: number) => void;
@@ -282,6 +304,33 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
   studyRedoStack: [],
   missingItemFiles: {},
 
+  markDirty: () => set({ isDirty: true }),
+
+  syncRelocatedFile: (oldFilePath, newFilePath, probe, videoId) => {
+    const oldLower = oldFilePath.toLowerCase();
+    set((s) => {
+      const nextMissing = { ...s.missingItemFiles };
+      const nextItems = s.items.map((item) => {
+        const match =
+          (videoId && item.videoId === videoId) ||
+          item.filePath.toLowerCase() === oldLower;
+        if (!match) return item;
+        delete nextMissing[item.id];
+        return {
+          ...item,
+          filePath: newFilePath,
+          proxyPath: null,
+          title: getFileNameWithoutExt(newFilePath),
+          detectedFps: probe.detectedFps || item.detectedFps,
+          durationSec: probe.durationSec || item.durationSec,
+          width: probe.width || item.width,
+          height: probe.height || item.height,
+        };
+      });
+      return { items: nextItems, missingItemFiles: nextMissing, isDirty: true };
+    });
+  },
+
   setBoardCamera: (camera) => set({ boardCamera: camera }),
 
   resetCamera: () => set({ boardCamera: { x: 0, y: 0, zoom: 1 } }),
@@ -327,6 +376,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       boardStrokes: state.boardStrokes,
       boardGroups: state.boardGroups,
       boardNotes: state.boardNotes,
+      libraryStudyData: state.libraryStudyData,
       library: {
         folders: lib.folders,
         videos: lib.videos,
@@ -357,6 +407,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       boardStrokes: state.boardStrokes,
       boardGroups: state.boardGroups,
       boardNotes: state.boardNotes,
+      libraryStudyData: state.libraryStudyData,
       library: {
         folders: lib.folders,
         videos: lib.videos,
@@ -425,6 +476,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       selectedNoteId: null,
       selectedGroupId: null,
       activeStudyTarget: null,
+      libraryStudyData: project.libraryStudyData || {},
       missingItemFiles: {},
     });
     await useLibraryStore
@@ -480,6 +532,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       selectedNoteId: null,
       selectedGroupId: null,
       activeStudyTarget: null,
+      libraryStudyData: project.libraryStudyData || {},
       missingItemFiles: {},
     });
     await useLibraryStore
@@ -675,6 +728,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       boardStrokes: structuredClone(s.boardStrokes),
       boardGroups: structuredClone(s.boardGroups),
       boardNotes: structuredClone(s.boardNotes),
+      libraryVideos: structuredClone(useLibraryStore.getState().videos),
     };
     set((prev) => ({
       boardUndoStack: [...prev.boardUndoStack.slice(-(limit - 1)), snapshot],
@@ -695,6 +749,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       boardStrokes: structuredClone(s.boardStrokes),
       boardGroups: structuredClone(s.boardGroups),
       boardNotes: structuredClone(s.boardNotes),
+      libraryVideos: structuredClone(useLibraryStore.getState().videos),
     };
     set({
       items: prevSnapshot.items,
@@ -709,6 +764,9 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       selectedGroupId: null,
       isDirty: true,
     });
+    if (Array.isArray(prevSnapshot.libraryVideos)) {
+      useLibraryStore.setState({ videos: prevSnapshot.libraryVideos });
+    }
   },
 
   redoBoard: () => {
@@ -724,6 +782,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       boardStrokes: structuredClone(s.boardStrokes),
       boardGroups: structuredClone(s.boardGroups),
       boardNotes: structuredClone(s.boardNotes),
+      libraryVideos: structuredClone(useLibraryStore.getState().videos),
     };
     set({
       items: nextSnapshot.items,
@@ -738,6 +797,9 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       selectedGroupId: null,
       isDirty: true,
     });
+    if (Array.isArray(nextSnapshot.libraryVideos)) {
+      useLibraryStore.setState({ videos: nextSnapshot.libraryVideos });
+    }
   },
 
   selectAllItems: () =>
@@ -996,13 +1058,29 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     if (ids.length === 0) return;
     get().pushBoardUndoSnapshot();
     const idSet = new Set(ids);
+    const removedItems = get().items.filter((item) => idSet.has(item.id));
+    const remainingItems = get().items.filter((item) => !idSet.has(item.id));
     set((s) => ({
-      items: s.items.filter((item) => !idSet.has(item.id)),
+      items: remainingItems,
       selectedItemId:
         s.selectedItemId && idSet.has(s.selectedItemId) ? null : s.selectedItemId,
       selectedItemIds: s.selectedItemIds.filter((id) => !idSet.has(id)),
       isDirty: true,
     }));
+    // Clean up orphaned duplicated sub-videos in Library Sidebar
+    const remainingVideoIds = new Set(remainingItems.map((i) => i.videoId).filter(Boolean));
+    const orphanSubIds = new Set(
+      removedItems
+        .map((i) => i.videoId)
+        .filter((vid): vid is string => Boolean(vid && !remainingVideoIds.has(vid)))
+    );
+    if (orphanSubIds.size > 0) {
+      useLibraryStore.setState((lib) => ({
+        videos: lib.videos.filter(
+          (v) => !(v.parentVideoId && orphanSubIds.has(v.id))
+        ),
+      }));
+    }
   },
 
   bringToFront: (id) =>
@@ -1228,41 +1306,20 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
   },
 
   deleteItem: (id) => {
-    get().pushBoardUndoSnapshot();
-    set((s) => ({
-      items: s.items.filter((item) => item.id !== id),
-      selectedItemId: s.selectedItemId === id ? null : s.selectedItemId,
-      selectedItemIds: s.selectedItemIds.filter((i) => i !== id),
-      isDirty: true,
-    }));
+    get().deleteItems([id]);
   },
 
   relocateBoardItem: async (id) => {
+    const targetItem = get().items.find((i) => i.id === id);
+    if (!targetItem) return;
     const newPath = await window.anilyzeAPI.relocateFileDialog();
     if (!newPath) return;
     const probe = await window.anilyzeAPI.probeVideo(newPath);
-    set((s) => {
-      const nextMissing = { ...s.missingItemFiles };
-      delete nextMissing[id];
-      return {
-        missingItemFiles: nextMissing,
-        isDirty: true,
-        items: s.items.map((item) =>
-          item.id === id
-            ? {
-                ...item,
-                filePath: newPath,
-                proxyPath: null,
-                title: getFileNameWithoutExt(newPath),
-                detectedFps: probe.detectedFps || item.detectedFps,
-                durationSec: probe.durationSec || item.durationSec,
-                width: probe.width || item.width,
-                height: probe.height || item.height,
-              }
-            : item
-        ),
-      };
-    });
+    get().syncRelocatedFile(targetItem.filePath, newPath, probe, targetItem.videoId);
+    // Keep Library Sidebar in sync when relocating from a Board card
+    await useLibraryStore
+      .getState()
+      .syncRelocatedVideo(targetItem.filePath, newPath, probe, targetItem.videoId);
   },
 
   markItemMissing: (id, missing) =>
@@ -1449,6 +1506,8 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
         durationSec: item.durationSec,
         width: item.width,
         height: item.height,
+        trimStartSec: item.trimStartSec ?? 0,
+        trimEndSec: item.trimEndSec ?? null,
       },
     });
   },
@@ -1466,6 +1525,8 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
         durationSec: video.durationSec,
         width: video.width,
         height: video.height,
+        trimStartSec: video.trimStartSec ?? 0,
+        trimEndSec: video.trimEndSec ?? null,
       },
     });
   },
@@ -1503,6 +1564,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       const key = target.videoId || target.filePath;
       const current = s.libraryStudyData[key] ?? createDefaultStudyClipData();
       return {
+        isDirty: true,
         libraryStudyData: {
           ...s.libraryStudyData,
           [key]: updater(current),
@@ -1511,6 +1573,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     }),
 
   upsertMarkerAtFrame: (frame, type) => {
+    get().pushStudyUndoSnapshot();
     const current = get().getActiveStudyData();
     const existing = current.markers.find((m) => m.frame === frame);
     if (existing) {
@@ -1535,6 +1598,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
   },
 
   updateMarker: (markerId, patch) => {
+    get().pushStudyUndoSnapshot();
     get().updateActiveStudyData((prev) => ({
       ...prev,
       markers: prev.markers
@@ -1557,6 +1621,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
   },
 
   deleteMarker: (markerId) => {
+    get().pushStudyUndoSnapshot();
     get().updateActiveStudyData((prev) => ({
       ...prev,
       markers: prev.markers.filter((m) => m.id !== markerId),
@@ -1565,6 +1630,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
 
   deleteMarkers: (markerIds) => {
     if (markerIds.length === 0) return;
+    get().pushStudyUndoSnapshot();
     const idSet = new Set(markerIds);
     get().updateActiveStudyData((prev) => ({
       ...prev,
@@ -1575,9 +1641,11 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
   pushStudyUndoSnapshot: () => {
     const cur = get().getActiveStudyData();
     const limit = Math.max(5, useUIStore.getState().sceneSettings.maxUndoHistory || 50);
-    const snapshot = {
+    const snapshot: StudyUndoSnapshot = {
       strokes: structuredClone(cur.strokes),
       arcs: structuredClone(cur.arcs),
+      markers: structuredClone(cur.markers),
+      tracks: structuredClone(cur.tracks || []),
     };
     set((s) => ({
       studyUndoStack: [...s.studyUndoStack.slice(-(limit - 1)), snapshot],
@@ -1642,9 +1710,11 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     );
     const prevSnapshot = studyUndoStack[studyUndoStack.length - 1];
     const cur = get().getActiveStudyData();
-    const curSnapshot = {
+    const curSnapshot: StudyUndoSnapshot = {
       strokes: structuredClone(cur.strokes),
       arcs: structuredClone(cur.arcs),
+      markers: structuredClone(cur.markers),
+      tracks: structuredClone(cur.tracks || []),
     };
     set((s) => ({
       studyUndoStack: s.studyUndoStack.slice(0, -1),
@@ -1654,6 +1724,8 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       ...prev,
       strokes: prevSnapshot.strokes,
       arcs: prevSnapshot.arcs,
+      markers: prevSnapshot.markers,
+      tracks: prevSnapshot.tracks,
     }));
   },
 
@@ -1666,9 +1738,11 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     );
     const nextSnapshot = studyRedoStack[studyRedoStack.length - 1];
     const cur = get().getActiveStudyData();
-    const curSnapshot = {
+    const curSnapshot: StudyUndoSnapshot = {
       strokes: structuredClone(cur.strokes),
       arcs: structuredClone(cur.arcs),
+      markers: structuredClone(cur.markers),
+      tracks: structuredClone(cur.tracks || []),
     };
     set((s) => ({
       studyRedoStack: s.studyRedoStack.slice(0, -1),
@@ -1678,10 +1752,13 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       ...prev,
       strokes: nextSnapshot.strokes,
       arcs: nextSnapshot.arcs,
+      markers: nextSnapshot.markers,
+      tracks: nextSnapshot.tracks,
     }));
   },
 
   createMotionTrack: (name, color) => {
+    get().pushStudyUndoSnapshot();
     const track: MotionTrack = {
       id: generateId('trk'),
       name,
@@ -1696,6 +1773,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
   },
 
   upsertMotionTrackPoint: (trackId, frame, x, y) => {
+    get().pushStudyUndoSnapshot();
     get().updateActiveStudyData((prev) => ({
       ...prev,
       tracks: (prev.tracks || []).map((t) => {
@@ -1710,6 +1788,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
   },
 
   deleteMotionTrack: (trackId) => {
+    get().pushStudyUndoSnapshot();
     get().updateActiveStudyData((prev) => ({
       ...prev,
       tracks: (prev.tracks || []).filter((t) => t.id !== trackId),
@@ -1717,6 +1796,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
   },
 
   clearMotionTrackPoints: (trackId) => {
+    get().pushStudyUndoSnapshot();
     get().updateActiveStudyData((prev) => ({
       ...prev,
       tracks: (prev.tracks || []).map((t) =>
