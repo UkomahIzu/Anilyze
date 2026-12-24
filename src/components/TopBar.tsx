@@ -54,7 +54,7 @@ export const TopBar: React.FC = () => {
 
         <div className="flex items-center gap-2 pl-1 pr-2">
           <img
-            src="/anilyze-logo.png"
+            src="./anilyze-logo.png"
             alt="Anilyze"
             className="w-5 h-5 object-contain"
           />

@@ -46,6 +46,12 @@ export interface SceneSettings {
     drawTool: string;
     eraserTool: string;
     arcTool: string;
+    groupBox: string;
+    stickyNote: string;
+    frameSelection: string;
+    copy: string;
+    paste: string;
+    duplicate: string;
     loopIn: string;
     loopOut: string;
     markerKey: string;
@@ -81,6 +87,12 @@ export const DEFAULT_SCENE_SETTINGS: SceneSettings = {
     drawTool: 'b',
     eraserTool: 'e',
     arcTool: 'a',
+    groupBox: 'c',
+    stickyNote: 'n',
+    frameSelection: 'f',
+    copy: 'c',
+    paste: 'v',
+    duplicate: 'd',
     loopIn: 'i',
     loopOut: 'o',
     markerKey: '1',

@@ -27,6 +27,11 @@ interface LibraryState {
 
   loadFromDisk: () => Promise<void>;
   persist: () => Promise<void>;
+  resetProjectLibrary: () => void;
+  loadProjectLibrary: (
+    folders: LibraryFolder[],
+    videos: LibraryVideoItem[]
+  ) => Promise<void>;
   setSelectedFolderId: (folderId: string | null) => void;
   setSearchQuery: (query: string) => void;
 
@@ -47,6 +52,18 @@ interface LibraryState {
     width: number;
     height: number;
     format: string;
+    trimStartSec?: number;
+    trimEndSec?: number | null;
+  }) => Promise<LibraryVideoItem>;
+  createDuplicateSubVideo: (params: {
+    sourceVideoId?: string;
+    filePath: string;
+    title: string;
+    detectedFps: number;
+    durationSec: number;
+    width: number;
+    height: number;
+    proxyPath?: string | null;
     trimStartSec?: number;
     trimEndSec?: number | null;
   }) => Promise<LibraryVideoItem>;
@@ -98,11 +115,12 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
   isImporting: false,
 
   persist: async () => {
-    const { folders, videos, boards } = get();
+    // Only persist recent board references globally; folders & videos are scoped per .animstudy project!
+    const { boards } = get();
     const db: LibraryDatabase = {
       version: 1,
-      folders,
-      videos,
+      folders: [],
+      videos: [],
       boards,
     };
     await window.anilyzeAPI.saveLibrary(db);
@@ -110,11 +128,36 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
 
   loadFromDisk: async () => {
     const db = await window.anilyzeAPI.loadLibrary();
+    // Clean slate on app launch: only load recent boards list, keep folders & videos empty until a project is opened
     set({
-      folders: db.folders,
-      videos: db.videos,
+      folders: [],
+      videos: [],
       boards: db.boards,
+      selectedFolderId: null,
+      searchQuery: '',
+      missingMap: {},
       isLoaded: true,
+    });
+    await get().refreshMissingFiles();
+  },
+
+  resetProjectLibrary: () => {
+    set({
+      folders: [],
+      videos: [],
+      selectedFolderId: null,
+      searchQuery: '',
+      missingMap: {},
+    });
+  },
+
+  loadProjectLibrary: async (folders, videos) => {
+    set({
+      folders: Array.isArray(folders) ? folders : [],
+      videos: Array.isArray(videos) ? videos : [],
+      selectedFolderId: null,
+      searchQuery: '',
+      missingMap: {},
     });
     await get().refreshMissingFiles();
   },
@@ -303,6 +346,55 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
     return item;
   },
 
+  createDuplicateSubVideo: async (params) => {
+    const videos = get().videos;
+    // Find the original parent video (either by ID or by matching filePath)
+    let parent = params.sourceVideoId
+      ? videos.find((v) => v.id === params.sourceVideoId)
+      : undefined;
+    if (!parent) {
+      parent = videos.find(
+        (v) =>
+          !v.parentVideoId &&
+          v.filePath.toLowerCase() === params.filePath.toLowerCase()
+      );
+    }
+    // If duplicating a sub-video, nest under its root parent so copies stay cleanly grouped
+    const rootParent =
+      parent && parent.parentVideoId
+        ? videos.find((v) => v.id === parent!.parentVideoId) ?? parent
+        : parent;
+
+    const rootParentId = rootParent?.id ?? null;
+    const siblingCount = rootParentId
+      ? videos.filter((v) => v.parentVideoId === rootParentId).length
+      : 0;
+    const baseTitle = rootParent?.title || params.title;
+    const copyTitle = `${baseTitle} (Copy ${siblingCount + 1})`;
+
+    const subItem: LibraryVideoItem = {
+      id: generateId('vid'),
+      parentVideoId: rootParentId,
+      title: copyTitle,
+      filePath: params.filePath,
+      folderId: rootParent?.folderId ?? null,
+      thumbnailPath: rootParent?.thumbnailPath ?? null,
+      durationSec: params.durationSec || rootParent?.durationSec || 0,
+      detectedFps: params.detectedFps || rootParent?.detectedFps || 24,
+      width: params.width || rootParent?.width || 1280,
+      height: params.height || rootParent?.height || 720,
+      format: rootParent?.format || getFileExtension(params.filePath),
+      addedAt: Date.now(),
+      proxyPath: params.proxyPath ?? rootParent?.proxyPath ?? null,
+      trimStartSec: params.trimStartSec ?? 0,
+      trimEndSec: params.trimEndSec ?? null,
+    };
+
+    set((s) => ({ videos: [...s.videos, subItem] }));
+    await get().persist();
+    return subItem;
+  },
+
   updateVideo: async (videoId, patch) => {
     set((s) => ({
       videos: s.videos.map((v) => (v.id === videoId ? { ...v, ...patch } : v)),
@@ -413,8 +505,15 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
     set((s) => {
       const nextMissing = { ...s.missingMap };
       delete nextMissing[videoId];
+      // If removing a parent video, also remove its duplicated sub-videos
+      const removedIds = new Set(
+        s.videos
+          .filter((v) => v.id === videoId || v.parentVideoId === videoId)
+          .map((v) => v.id)
+      );
+      removedIds.forEach((id) => delete nextMissing[id]);
       return {
-        videos: s.videos.filter((v) => v.id !== videoId),
+        videos: s.videos.filter((v) => !removedIds.has(v.id)),
         missingMap: nextMissing,
       };
     });

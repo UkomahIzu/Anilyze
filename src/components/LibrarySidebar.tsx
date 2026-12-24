@@ -3,6 +3,8 @@ import {
   AlertTriangle,
   ChevronDown,
   ChevronRight,
+  ChevronsDownUp,
+  ChevronsUpDown,
   Film,
   Folder,
   FolderOpen,
@@ -231,11 +233,9 @@ export const LibrarySidebar: React.FC = () => {
   const {
     folders,
     videos,
-    boards,
     selectedFolderId,
     searchQuery,
     missingMap,
-    missingBoardMap,
     isImporting,
     setSelectedFolderId,
     setSearchQuery,
@@ -245,7 +245,6 @@ export const LibrarySidebar: React.FC = () => {
     importViaDialog,
     moveVideoToFolder,
     moveBoardToFolder,
-    removeBoardReference,
     removeVideo,
     relocateVideo,
   } = useLibraryStore();
@@ -254,35 +253,64 @@ export const LibrarySidebar: React.FC = () => {
     addBoardItemFromLibrary,
     boardCamera,
     openStudyForLibraryVideo,
-    requestOpenSceneFromPath,
-    projectFilePath,
   } = useProjectStore();
 
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
+  const [collapsedVideoIds, setCollapsedVideoIds] = useState<Record<string, boolean>>({});
   const [sidebarTab, setSidebarTab] = useState<'library' | 'notes'>('library');
+  const [sidebarWidth, setSidebarWidth] = useState(288);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState('');
   const [isDragOverSidebar, setIsDragOverSidebar] = useState(false);
 
-  const visibleVideos = useMemo(() => {
+  // Map of parentVideoId -> duplicated sub-videos
+  const subVideosByParent = useMemo(() => {
+    const map: Record<string, LibraryVideoItem[]> = {};
+    for (const v of videos) {
+      if (v.parentVideoId) {
+        if (!map[v.parentVideoId]) map[v.parentVideoId] = [];
+        map[v.parentVideoId].push(v);
+      }
+    }
+    return map;
+  }, [videos]);
+
+  const parentIdsWithSubs = useMemo(
+    () => Object.keys(subVideosByParent),
+    [subVideosByParent]
+  );
+
+  const allSubsCollapsed =
+    parentIdsWithSubs.length > 0 &&
+    parentIdsWithSubs.every((id) => !!collapsedVideoIds[id]);
+
+  const handleToggleCollapseAllSubs = () => {
+    if (allSubsCollapsed) {
+      setCollapsedVideoIds({});
+    } else {
+      const next: Record<string, boolean> = {};
+      parentIdsWithSubs.forEach((id) => {
+        next[id] = true;
+      });
+      setCollapsedVideoIds(next);
+    }
+  };
+
+  const topLevelVideos = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return videos.filter((v) => {
+      if (v.parentVideoId) return false;
       const folderMatch =
         selectedFolderId === null ? true : v.folderId === selectedFolderId;
-      const queryMatch = !q || v.title.toLowerCase().includes(q);
-      return folderMatch && queryMatch;
+      if (!folderMatch) return false;
+      if (!q) return true;
+      const selfMatch = v.title.toLowerCase().includes(q);
+      const childMatch = (subVideosByParent[v.id] || []).some((c) =>
+        c.title.toLowerCase().includes(q)
+      );
+      return selfMatch || childMatch;
     });
-  }, [videos, selectedFolderId, searchQuery]);
-
-  const visibleBoards = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return boards.filter((b) => {
-      const folderMatch =
-        selectedFolderId === null ? true : b.folderId === selectedFolderId;
-      const queryMatch = !q || b.title.toLowerCase().includes(q);
-      return folderMatch && queryMatch;
-    });
-  }, [boards, selectedFolderId, searchQuery]);
+  }, [videos, selectedFolderId, searchQuery, subVideosByParent]);
 
   if (!sidebarOpen || overlayMode) return null;
 
@@ -351,8 +379,26 @@ export const LibrarySidebar: React.FC = () => {
     setMode('study');
   };
 
+  const handleResizeSidebar = (e: React.PointerEvent) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    const startX = e.clientX;
+    const startW = sidebarWidth;
+    const onMove = (ev: PointerEvent) => {
+      const next = Math.max(220, Math.min(540, startW + (ev.clientX - startX)));
+      setSidebarWidth(next);
+    };
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  };
+
   return (
     <aside
+      style={{ width: `${sidebarWidth}px` }}
       onDragOver={(e) => {
         if (
           !e.dataTransfer.types.includes(LIBRARY_DRAG_MIME) &&
@@ -364,7 +410,7 @@ export const LibrarySidebar: React.FC = () => {
       }}
       onDragLeave={() => setIsDragOverSidebar(false)}
       onDrop={handleSidebarDrop}
-      className={`w-72 shrink-0 bg-studio-surface border-r border-studio-border flex flex-col h-full relative transition-colors ${
+      className={`shrink-0 bg-studio-surface border-r border-studio-border flex flex-col h-full relative transition-colors ${
         isDragOverSidebar ? 'ring-2 ring-inset ring-studio-accent bg-studio-panel' : ''
       }`}
     >
@@ -409,6 +455,23 @@ export const LibrarySidebar: React.FC = () => {
         </span>
 
         <div className="flex items-center gap-1">
+          {parentIdsWithSubs.length > 0 && (
+            <button
+              onClick={handleToggleCollapseAllSubs}
+              title={
+                allSubsCollapsed
+                  ? 'Expand all duplicated sub-videos'
+                  : 'Collapse all duplicated sub-videos'
+              }
+              className="p-1.5 rounded bg-studio-panel hover:bg-studio-elevated text-studio-muted hover:text-studio-text border border-studio-border transition-colors"
+            >
+              {allSubsCollapsed ? (
+                <ChevronsUpDown className="w-3.5 h-3.5" />
+              ) : (
+                <ChevronsDownUp className="w-3.5 h-3.5" />
+              )}
+            </button>
+          )}
           <button
             onClick={() => handleCreateFolder(null)}
             title="New Root Folder"
@@ -518,81 +581,16 @@ export const LibrarySidebar: React.FC = () => {
         />
       </div>
 
-      {/* Video & Saved Boards List */}
-      <div className="flex-1 overflow-y-auto p-2 space-y-2">
+      {/* Video File System List (with nested duplicated sub-videos) */}
+      <div className="flex-1 overflow-y-auto p-2 space-y-1.5">
         {isImporting && (
           <div className="text-[11px] text-studio-accent bg-studio-accent/10 border border-studio-accent/30 rounded px-2.5 py-1.5">
             Importing & probing video metadata...
           </div>
         )}
 
-        {/* Saved .animstudy Boards Section */}
-        {visibleBoards.length > 0 && (
-          <div className="space-y-1 pb-2 border-b border-studio-border">
-            <div className="px-1 flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-studio-dim">
-              <span>Study Boards (.animstudy)</span>
-              <span className="font-mono">{visibleBoards.length}</span>
-            </div>
-            {visibleBoards.map((board) => {
-              const isMissing = !!missingBoardMap[board.id];
-              const isActive =
-                projectFilePath &&
-                projectFilePath.toLowerCase() === board.filePath.toLowerCase();
-              return (
-                <div
-                  key={board.id}
-                  draggable
-                  onDragStart={(e) => {
-                    e.dataTransfer.setData(BOARD_DRAG_MIME, board.id);
-                    e.dataTransfer.effectAllowed = 'move';
-                  }}
-                  onDoubleClick={() => {
-                    if (!isMissing) requestOpenSceneFromPath(board.filePath);
-                  }}
-                  title={`${board.filePath} (Double-click to open)`}
-                  className={`group flex items-center gap-2 px-2 py-1.5 rounded-md border text-xs transition-colors cursor-pointer ${
-                    isMissing
-                      ? 'bg-red-950/20 border-red-500/40 text-red-300'
-                      : isActive
-                      ? 'bg-studio-accent/15 border-studio-accent/50 text-studio-text'
-                      : 'bg-studio-panel/60 border-studio-border hover:border-studio-accent/50 hover:bg-studio-panel text-studio-text'
-                  }`}
-                >
-                  <LayoutGrid
-                    className={`w-3.5 h-3.5 shrink-0 ${
-                      isMissing
-                        ? 'text-red-400'
-                        : isActive
-                        ? 'text-studio-accent'
-                        : 'text-studio-muted'
-                    }`}
-                  />
-                  <div className="flex-1 min-w-0">
-                    <div className="truncate font-medium leading-tight">
-                      {board.title}
-                    </div>
-                    {isMissing && (
-                      <div className="text-[10px] text-red-400">File missing</div>
-                    )}
-                  </div>
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      removeBoardReference(board.id);
-                    }}
-                    title="Remove from Library list (does not delete file on disk)"
-                    className="opacity-0 group-hover:opacity-100 p-0.5 rounded hover:bg-red-500/20 text-studio-dim hover:text-red-400 transition-opacity"
-                  >
-                    <Trash2 className="w-3 h-3" />
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-        )}
-
         <div className="space-y-1.5">
-        {visibleVideos.length === 0 ? (
+        {topLevelVideos.length === 0 ? (
           <div className="h-full flex flex-col items-center justify-center text-center px-4 py-8 text-studio-dim">
             <Film className="w-8 h-8 mb-2 opacity-40" />
             <p className="text-xs font-medium text-studio-muted">
@@ -603,119 +601,217 @@ export const LibrarySidebar: React.FC = () => {
             </p>
           </div>
         ) : (
-          visibleVideos.map((video) => {
+          topLevelVideos.map((video) => {
             const isMissing = !!missingMap[video.id];
             const thumbUrl = video.thumbnailPath
               ? window.anilyzeAPI.getMediaUrl(video.thumbnailPath)
               : null;
+            const subVideos = subVideosByParent[video.id] || [];
+            const isSubExpanded = !collapsedVideoIds[video.id];
 
             return (
-              <div
-                key={video.id}
-                draggable={!isMissing}
-                onDragStart={(e) => {
-                  e.dataTransfer.setData(LIBRARY_DRAG_MIME, JSON.stringify(video));
-                  e.dataTransfer.effectAllowed = 'copyMove';
-                }}
-                onDoubleClick={() => {
-                  if (!isMissing) handleOpenStudy(video);
-                }}
-                className={`group rounded-md border p-1.5 transition-colors ${
-                  isMissing
-                    ? 'bg-red-950/20 border-red-500/40'
-                    : 'bg-studio-panel/70 border-studio-border hover:border-studio-accent/60 hover:bg-studio-panel cursor-grab active:cursor-grabbing'
-                }`}
-              >
-                <div className="flex gap-2">
-                  {/* Thumbnail */}
-                  <div className="w-20 h-12 rounded bg-studio-bg border border-studio-border overflow-hidden shrink-0 relative flex items-center justify-center">
-                    {thumbUrl && !isMissing ? (
-                      <img
-                        src={thumbUrl}
-                        alt={video.title}
-                        className="w-full h-full object-cover pointer-events-none"
-                      />
-                    ) : (
-                      <Film className="w-5 h-5 text-studio-dim" />
-                    )}
-                    <span className="absolute bottom-0.5 right-0.5 bg-black/80 text-[9px] font-mono text-white px-1 rounded">
-                      {formatDuration(video.durationSec)}
-                    </span>
+              <div key={video.id} className="space-y-1">
+                <div
+                  draggable={!isMissing}
+                  onDragStart={(e) => {
+                    e.dataTransfer.setData(LIBRARY_DRAG_MIME, JSON.stringify(video));
+                    e.dataTransfer.effectAllowed = 'copyMove';
+                  }}
+                  onDoubleClick={() => {
+                    if (!isMissing) handleOpenStudy(video);
+                  }}
+                  className={`group rounded-md border p-1.5 transition-colors ${
+                    isMissing
+                      ? 'bg-red-950/20 border-red-500/40'
+                      : 'bg-studio-panel/70 border-studio-border hover:border-studio-accent/60 hover:bg-studio-panel cursor-grab active:cursor-grabbing'
+                  }`}
+                >
+                  <div className="flex gap-2">
+                    {/* Thumbnail */}
+                    <div className="w-20 h-12 rounded bg-studio-bg border border-studio-border overflow-hidden shrink-0 relative flex items-center justify-center">
+                      {thumbUrl && !isMissing ? (
+                        <img
+                          src={thumbUrl}
+                          alt={video.title}
+                          className="w-full h-full object-cover pointer-events-none"
+                        />
+                      ) : (
+                        <Film className="w-5 h-5 text-studio-dim" />
+                      )}
+                      <span className="absolute bottom-0.5 right-0.5 bg-black/80 text-[9px] font-mono text-white px-1 rounded">
+                        {formatDuration(video.durationSec)}
+                      </span>
+                    </div>
+
+                    {/* Metadata */}
+                    <div className="flex-1 min-w-0 flex flex-col justify-between">
+                      <div className="flex items-start justify-between gap-1">
+                        <span
+                          title={video.title}
+                          className="text-xs font-medium text-studio-text truncate leading-tight"
+                        >
+                          {video.title}
+                        </span>
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            removeVideo(video.id);
+                          }}
+                          title="Remove from Library (does not delete file on disk)"
+                          className="opacity-0 group-hover:opacity-100 p-0.5 rounded hover:bg-red-500/20 text-studio-dim hover:text-red-400 transition-opacity"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-1 mt-1">
+                        <div className="flex items-center gap-1.5 text-[10px] font-mono text-studio-muted">
+                          <span>{formatFps(video.detectedFps)}</span>
+                          <span className="uppercase px-1 rounded bg-studio-bg text-studio-dim">
+                            {video.format}
+                          </span>
+                          {subVideos.length > 0 && (
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setCollapsedVideoIds((prev) => ({
+                                  ...prev,
+                                  [video.id]: !prev[video.id],
+                                }));
+                              }}
+                              title={
+                                isSubExpanded
+                                  ? 'Collapse duplicated sub-videos'
+                                  : 'Expand duplicated sub-videos'
+                              }
+                              className="flex items-center gap-0.5 px-1 py-0.5 rounded bg-studio-accent/15 text-studio-accent hover:bg-studio-accent/25 transition-colors"
+                            >
+                              {isSubExpanded ? (
+                                <ChevronDown className="w-2.5 h-2.5" />
+                              ) : (
+                                <ChevronRight className="w-2.5 h-2.5" />
+                              )}
+                              <span>{subVideos.length}</span>
+                            </button>
+                          )}
+                        </div>
+
+                        {!isMissing && (
+                          <div className="opacity-0 group-hover:opacity-100 flex items-center gap-1 transition-opacity">
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleQuickAddToBoard(video);
+                              }}
+                              title="Add to Reference Board"
+                              className="p-1 rounded bg-studio-elevated hover:bg-studio-accent hover:text-studio-bg text-studio-text transition-colors"
+                            >
+                              <Plus className="w-3 h-3" />
+                            </button>
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleOpenStudy(video);
+                              }}
+                              title="Open in Study Mode"
+                              className="p-1 rounded bg-studio-elevated hover:bg-studio-blue text-studio-text transition-colors"
+                            >
+                              <Play className="w-3 h-3" />
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
                   </div>
 
-                  {/* Metadata */}
-                  <div className="flex-1 min-w-0 flex flex-col justify-between">
-                    <div className="flex items-start justify-between gap-1">
-                      <span
-                        title={video.title}
-                        className="text-xs font-medium text-studio-text truncate leading-tight"
-                      >
-                        {video.title}
-                      </span>
+                  {/* Missing file indicator */}
+                  {isMissing && (
+                    <div className="mt-1.5 pt-1.5 border-t border-red-500/30 flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1 text-[10px] text-red-300">
+                        <AlertTriangle className="w-3 h-3 shrink-0" />
+                        <span>File missing on disk</span>
+                      </div>
                       <button
                         onClick={(e) => {
                           e.stopPropagation();
-                          removeVideo(video.id);
+                          relocateVideo(video.id);
                         }}
-                        title="Remove from Library (does not delete file on disk)"
-                        className="opacity-0 group-hover:opacity-100 p-0.5 rounded hover:bg-red-500/20 text-studio-dim hover:text-red-400 transition-opacity"
+                        className="text-[10px] font-medium px-2 py-0.5 rounded bg-red-500/20 hover:bg-red-500/35 text-red-200 border border-red-500/40 transition-colors"
                       >
-                        <Trash2 className="w-3 h-3" />
+                        Relocate File...
                       </button>
                     </div>
+                  )}
+                </div>
 
-                    <div className="flex items-center justify-between gap-1 mt-1">
-                      <div className="flex items-center gap-1.5 text-[10px] font-mono text-studio-muted">
-                        <span>{formatFps(video.detectedFps)}</span>
-                        <span className="uppercase px-1 rounded bg-studio-bg text-studio-dim">
-                          {video.format}
-                        </span>
-                      </div>
+                {/* Nested Duplicated Sub-Videos Under Parent Video */}
+                {subVideos.length > 0 && isSubExpanded && (
+                  <div className="ml-3 pl-2 border-l border-studio-border space-y-1">
+                    {subVideos.map((sub) => (
+                      <div
+                        key={sub.id}
+                        draggable={!isMissing}
+                        onDragStart={(e) => {
+                          e.dataTransfer.setData(
+                            LIBRARY_DRAG_MIME,
+                            JSON.stringify(sub)
+                          );
+                          e.dataTransfer.effectAllowed = 'copyMove';
+                        }}
+                        onDoubleClick={() => {
+                          if (!isMissing) handleOpenStudy(sub);
+                        }}
+                        className="group flex items-center gap-2 px-2 py-1.5 rounded border border-studio-border/80 bg-studio-bg/70 hover:bg-studio-panel hover:border-studio-accent/50 cursor-grab active:cursor-grabbing transition-colors"
+                      >
+                        <Film className="w-3 h-3 text-studio-accent shrink-0" />
+                        <div className="flex-1 min-w-0">
+                          <div
+                            title={sub.title}
+                            className="text-[11px] font-medium text-studio-text truncate leading-tight"
+                          >
+                            {sub.title}
+                          </div>
+                          {(sub.trimStartSec ?? 0) > 0 || sub.trimEndSec != null ? (
+                            <div className="text-[9px] font-mono text-studio-accent">
+                              Trimmed cut
+                            </div>
+                          ) : null}
+                        </div>
 
-                      {!isMissing && (
-                        <div className="opacity-0 group-hover:opacity-100 flex items-center gap-1 transition-opacity">
+                        <div className="opacity-0 group-hover:opacity-100 flex items-center gap-0.5 transition-opacity">
                           <button
                             onClick={(e) => {
                               e.stopPropagation();
-                              handleQuickAddToBoard(video);
+                              handleQuickAddToBoard(sub);
                             }}
                             title="Add to Reference Board"
-                            className="p-1 rounded bg-studio-elevated hover:bg-studio-accent hover:text-studio-bg text-studio-text transition-colors"
+                            className="p-0.5 rounded hover:bg-studio-accent hover:text-studio-bg text-studio-muted transition-colors"
                           >
                             <Plus className="w-3 h-3" />
                           </button>
                           <button
                             onClick={(e) => {
                               e.stopPropagation();
-                              handleOpenStudy(video);
+                              handleOpenStudy(sub);
                             }}
                             title="Open in Study Mode"
-                            className="p-1 rounded bg-studio-elevated hover:bg-studio-blue text-studio-text transition-colors"
+                            className="p-0.5 rounded hover:bg-studio-blue text-studio-muted hover:text-white transition-colors"
                           >
                             <Play className="w-3 h-3" />
                           </button>
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              removeVideo(sub.id);
+                            }}
+                            title="Remove Sub-Video"
+                            className="p-0.5 rounded hover:bg-red-500/20 text-studio-dim hover:text-red-400 transition-colors"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </button>
                         </div>
-                      )}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Missing file indicator */}
-                {isMissing && (
-                  <div className="mt-1.5 pt-1.5 border-t border-red-500/30 flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-1 text-[10px] text-red-300">
-                      <AlertTriangle className="w-3 h-3 shrink-0" />
-                      <span>File missing on disk</span>
-                    </div>
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        relocateVideo(video.id);
-                      }}
-                      className="text-[10px] font-medium px-2 py-0.5 rounded bg-red-500/20 hover:bg-red-500/35 text-red-200 border border-red-500/40 transition-colors"
-                    >
-                      Relocate File...
-                    </button>
+                      </div>
+                    ))}
                   </div>
                 )}
               </div>
@@ -735,6 +831,12 @@ export const LibrarySidebar: React.FC = () => {
           </div>
         </div>
       )}
+      {/* Right-Edge Drag Resize Handle */}
+      <div
+        onPointerDown={handleResizeSidebar}
+        title="Drag to resize Library sidebar"
+        className="absolute top-0 right-0 bottom-0 w-1.5 cursor-col-resize hover:bg-studio-accent/60 active:bg-studio-accent transition-colors z-30"
+      />
     </aside>
   );
 };

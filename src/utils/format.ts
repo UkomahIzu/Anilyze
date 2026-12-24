@@ -1,4 +1,7 @@
-import { SUPPORTED_VIDEO_EXTENSIONS } from '@/types/models';
+import {
+  SUPPORTED_IMAGE_EXTENSIONS,
+  SUPPORTED_VIDEO_EXTENSIONS,
+} from '@/types/models';
 
 export function formatDuration(seconds: number): string {
   if (!Number.isFinite(seconds) || seconds <= 0) return '0:00';
@@ -31,6 +34,11 @@ export function getFileExtension(filePath: string): string {
 export function isSupportedVideoPath(filePath: string): boolean {
   const ext = getFileExtension(filePath);
   return (SUPPORTED_VIDEO_EXTENSIONS as readonly string[]).includes(ext);
+}
+
+export function isSupportedImagePath(filePath: string): boolean {
+  const ext = getFileExtension(filePath);
+  return (SUPPORTED_IMAGE_EXTENSIONS as readonly string[]).includes(ext);
 }
 
 export function generateId(prefix = 'id'): string {

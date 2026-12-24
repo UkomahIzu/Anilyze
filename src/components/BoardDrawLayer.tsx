@@ -78,6 +78,7 @@ export const BoardDrawLayer: React.FC<BoardDrawLayerProps> = ({
   const boardStrokes = useProjectStore((s) => s.boardStrokes);
   const addBoardStroke = useProjectStore((s) => s.addBoardStroke);
   const eraseBoardStrokesAt = useProjectStore((s) => s.eraseBoardStrokesAt);
+  const pushBoardUndoSnapshot = useProjectStore((s) => s.pushBoardUndoSnapshot);
 
   const boardTool = useUIStore((s) => s.boardTool);
   const boardEraserMode = useUIStore((s) => s.boardEraserMode);
@@ -86,21 +87,25 @@ export const BoardDrawLayer: React.FC<BoardDrawLayerProps> = ({
   const canvasDpiMode = useUIStore((s) => s.sceneSettings.canvasDpiMode);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const cacheCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const activeStrokeRef = useRef<BoardStroke | null>(null);
   const isErasingRef = useRef(false);
 
-  const redraw = () => {
+  const getDpr = () =>
+    canvasDpiMode === '1x'
+      ? 1
+      : canvasDpiMode === '2x'
+      ? 2
+      : window.devicePixelRatio || 1;
+
+  // Optimization 1c: Composite cached committed strokes + single live active stroke
+  const compositeDisplay = () => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const dpr =
-      canvasDpiMode === '1x'
-        ? 1
-        : canvasDpiMode === '2x'
-        ? 2
-        : window.devicePixelRatio || 1;
+    const dpr = getDpr();
     const width = canvas.clientWidth;
     const height = canvas.clientHeight;
     if (width <= 0 || height <= 0) return;
@@ -112,25 +117,61 @@ export const BoardDrawLayer: React.FC<BoardDrawLayerProps> = ({
       canvas.height = targetH;
     }
 
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, width, height);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, targetW, targetH);
 
-    for (const stroke of boardStrokes) {
-      drawStrokeOnContext(ctx, stroke, camera);
+    const cache = cacheCanvasRef.current;
+    if (cache && cache.width === targetW && cache.height === targetH) {
+      ctx.drawImage(cache, 0, 0);
     }
+
     if (activeStrokeRef.current) {
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       drawStrokeOnContext(ctx, activeStrokeRef.current, camera);
     }
   };
 
+  // Rebuild the offscreen cache only when committed strokes, camera, or size change
+  const rebuildCache = () => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const dpr = getDpr();
+    const width = canvas.clientWidth;
+    const height = canvas.clientHeight;
+    if (width <= 0 || height <= 0) return;
+
+    const targetW = Math.round(width * dpr);
+    const targetH = Math.round(height * dpr);
+
+    if (!cacheCanvasRef.current) {
+      cacheCanvasRef.current = document.createElement('canvas');
+    }
+    const cache = cacheCanvasRef.current;
+    if (cache.width !== targetW || cache.height !== targetH) {
+      cache.width = targetW;
+      cache.height = targetH;
+    }
+
+    const cacheCtx = cache.getContext('2d');
+    if (!cacheCtx) return;
+    cacheCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    cacheCtx.clearRect(0, 0, width, height);
+
+    for (const stroke of boardStrokes) {
+      drawStrokeOnContext(cacheCtx, stroke, camera);
+    }
+
+    compositeDisplay();
+  };
+
   useEffect(() => {
-    redraw();
+    rebuildCache();
   }, [boardStrokes, camera, canvasDpiMode]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const ro = new ResizeObserver(() => redraw());
+    const ro = new ResizeObserver(() => rebuildCache());
     ro.observe(canvas);
     return () => ro.disconnect();
   }, [boardStrokes, camera, canvasDpiMode]);
@@ -157,6 +198,7 @@ export const BoardDrawLayer: React.FC<BoardDrawLayerProps> = ({
 
     if (boardTool === 'erase' && boardEraserMode === 'stroke') {
       isErasingRef.current = true;
+      pushBoardUndoSnapshot();
       const radiusWorld = Math.max(10, boardBrushSize * 2.5) / camera.zoom;
       eraseBoardStrokesAt(world.x, world.y, radiusWorld);
       return;
@@ -172,7 +214,7 @@ export const BoardDrawLayer: React.FC<BoardDrawLayerProps> = ({
       size: (isPenEraser ? Math.max(6, boardBrushSize * 2) : boardBrushSize) / camera.zoom,
       points: [{ x: world.x, y: world.y, pressure }],
     };
-    redraw();
+    compositeDisplay();
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -197,7 +239,7 @@ export const BoardDrawLayer: React.FC<BoardDrawLayerProps> = ({
 
     const pressure = e.pointerType === 'pen' && e.pressure > 0 ? e.pressure : 0.5;
     stroke.points.push({ x: world.x, y: world.y, pressure });
-    redraw();
+    compositeDisplay();
   };
 
   const handlePointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {

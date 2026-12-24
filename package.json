@@ -1,11 +1,13 @@
 {
   "name": "anilyze",
-  "version": "0.1.0",
+  "version": "0.2.1",
   "description": "Anilyze — Windows animation study & reference board desktop application",
+  "author": "Anilyze",
   "main": "dist-electron/main.js",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "build:win": "tsc --noEmit && vite build && electron-builder --win",
     "typecheck": "tsc --noEmit",
     "preview": "vite preview"
   },
@@ -24,6 +26,7 @@
     "@vitejs/plugin-react": "^4.3.4",
     "autoprefixer": "^10.4.20",
     "electron": "^34.0.0",
+    "electron-builder": "^26.18.0",
     "postcss": "^8.4.49",
     "tailwindcss": "^3.4.17",
     "typescript": "^5.7.2",

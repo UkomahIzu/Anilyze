@@ -109,27 +109,27 @@ export const GreaseCanvas: React.FC<GreaseCanvasProps> = ({
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const offscreenRef = useRef<HTMLCanvasElement | null>(null);
+  const bakedCacheRef = useRef<HTMLCanvasElement | null>(null);
   const activeStrokeRef = useRef<GreaseStroke | null>(null);
   const canvasDpiMode = useUIStore((s) => s.sceneSettings.canvasDpiMode);
 
-  const getOffscreen = (w: number, h: number) => {
-    if (!offscreenRef.current) {
-      offscreenRef.current = document.createElement('canvas');
+  const getCanvasEl = (
+    ref: React.MutableRefObject<HTMLCanvasElement | null>,
+    w: number,
+    h: number
+  ) => {
+    if (!ref.current) {
+      ref.current = document.createElement('canvas');
     }
-    const off = offscreenRef.current;
-    if (off.width !== w || off.height !== h) {
-      off.width = w;
-      off.height = h;
+    const c = ref.current;
+    if (c.width !== w || c.height !== h) {
+      c.width = w;
+      c.height = h;
     }
-    return off;
+    return c;
   };
 
-  const redraw = () => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
+  const getTargetDims = (canvas: HTMLCanvasElement) => {
     const dpr =
       canvasDpiMode === '1x'
         ? 1
@@ -138,82 +138,151 @@ export const GreaseCanvas: React.FC<GreaseCanvasProps> = ({
         : Math.min(2, window.devicePixelRatio || 1);
     const displayW = Math.max(1, canvas.clientWidth);
     const displayH = Math.max(1, canvas.clientHeight);
-    const targetW = Math.round(displayW * dpr);
-    const targetH = Math.round(displayH * dpr);
+    return {
+      targetW: Math.round(displayW * dpr),
+      targetH: Math.round(displayH * dpr),
+    };
+  };
 
+  // Optimization 1c: Fast composite of baked committed frame + single active stroke
+  const compositeLive = () => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const { targetW, targetH } = getTargetDims(canvas);
     if (canvas.width !== targetW || canvas.height !== targetH) {
       canvas.width = targetW;
       canvas.height = targetH;
     }
 
+    const active = activeStrokeRef.current;
+    // If actively erasing while onion-skin is enabled, do a full layered redraw so eraser never cuts onion-skin ghosts
+    if (active && active.isEraser && onionSkin.enabled) {
+      redrawFull();
+      return;
+    }
+
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, targetW, targetH);
 
-    const off = getOffscreen(targetW, targetH);
+    const baked = bakedCacheRef.current;
+    if (baked && baked.width === targetW && baked.height === targetH) {
+      ctx.drawImage(baked, 0, 0);
+    }
+
+    if (active) {
+      renderStroke(ctx, active, targetW, targetH);
+    }
+  };
+
+  const redrawFull = () => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const { targetW, targetH } = getTargetDims(canvas);
+    if (canvas.width !== targetW || canvas.height !== targetH) {
+      canvas.width = targetW;
+      canvas.height = targetH;
+    }
+
+    const off = getCanvasEl(offscreenRef, targetW, targetH);
     const offCtx = off.getContext('2d');
     if (!offCtx) return;
 
-    const compositeLayer = (
-      layerStrokes: GreaseStroke[],
-      tint?: string,
-      alpha = 1
+    const renderAllTo = (
+      targetCtx: CanvasRenderingContext2D,
+      includeActive: boolean
     ) => {
-      if (layerStrokes.length === 0) return;
-      offCtx.setTransform(1, 0, 0, 1, 0, 0);
-      offCtx.clearRect(0, 0, targetW, targetH);
-      for (const s of layerStrokes) {
-        renderStroke(offCtx, s, targetW, targetH, tint);
+      targetCtx.setTransform(1, 0, 0, 1, 0, 0);
+      targetCtx.clearRect(0, 0, targetW, targetH);
+
+      const compositeLayer = (
+        layerStrokes: GreaseStroke[],
+        tint?: string,
+        alpha = 1
+      ) => {
+        if (layerStrokes.length === 0) return;
+        offCtx.setTransform(1, 0, 0, 1, 0, 0);
+        offCtx.clearRect(0, 0, targetW, targetH);
+        for (const s of layerStrokes) {
+          renderStroke(offCtx, s, targetW, targetH, tint);
+        }
+        targetCtx.save();
+        targetCtx.globalAlpha = alpha;
+        targetCtx.drawImage(off, 0, 0);
+        targetCtx.restore();
+      };
+
+      // 1. Onion Skinning (previous frames = red tint, next frames = cyan tint)
+      if (onionSkin.enabled && onionSkin.opacity > 0) {
+        for (let d = onionSkin.prevFrames; d >= 1; d--) {
+          const f = currentFrame - d;
+          if (f < 0) continue;
+          const frameStrokes = strokes.filter((s) => s.frame === f);
+          const fade =
+            onionSkin.opacity * (1 - (d - 1) / (onionSkin.prevFrames + 0.6));
+          compositeLayer(frameStrokes, '#ef4444', Math.max(0.08, fade));
+        }
+
+        for (let d = onionSkin.nextFrames; d >= 1; d--) {
+          const f = currentFrame + d;
+          const frameStrokes = strokes.filter((s) => s.frame === f);
+          const fade =
+            onionSkin.opacity * (1 - (d - 1) / (onionSkin.nextFrames + 0.6));
+          compositeLayer(frameStrokes, '#38bdf8', Math.max(0.08, fade));
+        }
       }
-      ctx.save();
-      ctx.globalAlpha = alpha;
-      ctx.drawImage(off, 0, 0);
-      ctx.restore();
+
+      // 2. Persistent layer (frame === null)
+      const persistentStrokes = strokes.filter((s) => s.frame === null);
+      if (
+        includeActive &&
+        activeStrokeRef.current &&
+        activeStrokeRef.current.frame === null
+      ) {
+        persistentStrokes.push(activeStrokeRef.current);
+      }
+      compositeLayer(persistentStrokes, undefined, 1);
+
+      // 3. Current frame-locked layer (frame === currentFrame)
+      const currentStrokes = strokes.filter((s) => s.frame === currentFrame);
+      if (
+        includeActive &&
+        activeStrokeRef.current &&
+        activeStrokeRef.current.frame === currentFrame
+      ) {
+        currentStrokes.push(activeStrokeRef.current);
+      }
+      compositeLayer(currentStrokes, undefined, 1);
     };
 
-    // 1. Onion Skinning (previous frames = red tint, next frames = cyan tint)
-    if (onionSkin.enabled && onionSkin.opacity > 0) {
-      for (let d = onionSkin.prevFrames; d >= 1; d--) {
-        const f = currentFrame - d;
-        if (f < 0) continue;
-        const frameStrokes = strokes.filter((s) => s.frame === f);
-        const fade = onionSkin.opacity * (1 - (d - 1) / (onionSkin.prevFrames + 0.6));
-        compositeLayer(frameStrokes, '#ef4444', Math.max(0.08, fade));
+    if (!activeStrokeRef.current) {
+      // Rebuild baked cache of committed strokes + onion skin
+      const baked = getCanvasEl(bakedCacheRef, targetW, targetH);
+      const bakedCtx = baked.getContext('2d');
+      if (bakedCtx) {
+        renderAllTo(bakedCtx, false);
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.clearRect(0, 0, targetW, targetH);
+        ctx.drawImage(baked, 0, 0);
       }
-
-      for (let d = onionSkin.nextFrames; d >= 1; d--) {
-        const f = currentFrame + d;
-        const frameStrokes = strokes.filter((s) => s.frame === f);
-        const fade = onionSkin.opacity * (1 - (d - 1) / (onionSkin.nextFrames + 0.6));
-        compositeLayer(frameStrokes, '#38bdf8', Math.max(0.08, fade));
-      }
+    } else {
+      renderAllTo(ctx, true);
     }
-
-    // 2. Persistent layer (frame === null)
-    const persistentStrokes = strokes.filter((s) => s.frame === null);
-    if (activeStrokeRef.current && activeStrokeRef.current.frame === null) {
-      persistentStrokes.push(activeStrokeRef.current);
-    }
-    compositeLayer(persistentStrokes, undefined, 1);
-
-    // 3. Current frame-locked layer (frame === currentFrame)
-    const currentStrokes = strokes.filter((s) => s.frame === currentFrame);
-    if (
-      activeStrokeRef.current &&
-      activeStrokeRef.current.frame === currentFrame
-    ) {
-      currentStrokes.push(activeStrokeRef.current);
-    }
-    compositeLayer(currentStrokes, undefined, 1);
   };
 
   useEffect(() => {
-    redraw();
+    redrawFull();
   }, [strokes, currentFrame, onionSkin, canvasDpiMode]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const ro = new ResizeObserver(() => redraw());
+    const ro = new ResizeObserver(() => redrawFull());
     ro.observe(canvas);
     return () => ro.disconnect();
   }, [strokes, currentFrame, onionSkin, canvasDpiMode]);
@@ -243,7 +312,7 @@ export const GreaseCanvas: React.FC<GreaseCanvasProps> = ({
       isEraser,
       points: [pt],
     };
-    redraw();
+    compositeLive();
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -257,7 +326,7 @@ export const GreaseCanvas: React.FC<GreaseCanvasProps> = ({
       return;
     }
     stroke.points.push(pt);
-    redraw();
+    compositeLive();
   };
 
   const handlePointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {

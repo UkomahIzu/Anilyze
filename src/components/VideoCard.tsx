@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  Contrast,
+  FlipHorizontal2,
   Maximize2,
   Pause,
   Play,
@@ -25,34 +27,47 @@ interface VideoCardProps {
   camera: ViewportTransform;
   isSelected: boolean;
   isMissing: boolean;
+  isInViewport: boolean;
+  thumbnailPath?: string | null;
   onOpenContextMenu: (e: React.MouseEvent, item: BoardItem) => void;
+  onFocusCard: (item: BoardItem) => void;
 }
 
-export const VideoCard: React.FC<VideoCardProps> = ({
+const VideoCardComponent: React.FC<VideoCardProps> = ({
   item,
   camera,
   isSelected,
   isMissing,
+  isInViewport,
+  thumbnailPath,
   onOpenContextMenu,
+  onFocusCard,
 }) => {
-  const {
-    bringToFront,
-    toggleSelectItem,
-    updateBoardItem,
-    moveItemsTo,
-    relocateBoardItem,
-    markItemMissing,
-    openStudyForBoardItem,
-  } = useProjectStore();
-  const { setMode, sceneSettings } = useUIStore();
+  const bringToFront = useProjectStore((s) => s.bringToFront);
+  const toggleSelectItem = useProjectStore((s) => s.toggleSelectItem);
+  const updateBoardItem = useProjectStore((s) => s.updateBoardItem);
+  const moveItemsTo = useProjectStore((s) => s.moveItemsTo);
+  const relocateBoardItem = useProjectStore((s) => s.relocateBoardItem);
+  const markItemMissing = useProjectStore((s) => s.markItemMissing);
+  const openStudyForBoardItem = useProjectStore((s) => s.openStudyForBoardItem);
+  const pushBoardUndoSnapshot = useProjectStore((s) => s.pushBoardUndoSnapshot);
+
+  const setMode = useUIStore((s) => s.setMode);
+  const cardSelectionWidth = useUIStore((s) => s.sceneSettings.cardSelectionWidth);
+  const accentColor = useUIStore((s) => s.sceneSettings.accentColor);
+  const videoPreload = useUIStore((s) => s.sceneSettings.videoPreload);
+  const showCardBadges = useUIStore((s) => s.sceneSettings.showCardBadges);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const pendingScrubTimeRef = useRef<number | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
+  const [isScrubbing, setIsScrubbing] = useState(false);
   const [progress, setProgress] = useState(0);
   const [loadError, setLoadError] = useState(false);
 
   const mediaUrl = window.anilyzeAPI.getMediaUrl(item.proxyPath || item.filePath);
   const zoom = camera.zoom;
+  const isImage = item.mediaType === 'image';
 
   const getTrimBounds = (dur: number) => {
     const safeDur = Number.isFinite(dur) && dur > 0 ? dur : item.durationSec || 0;
@@ -76,6 +91,13 @@ export const VideoCard: React.FC<VideoCardProps> = ({
     v.loop = item.loop && !isTrimmed;
     v.muted = item.muted;
   }, [item.speed, item.loop, item.muted, isTrimmed]);
+
+  // Automatically pause video when scrolled offscreen (Optimization 1a)
+  useEffect(() => {
+    if (!isInViewport && isPlaying) {
+      setIsPlaying(false);
+    }
+  }, [isInViewport, isPlaying]);
 
   // Reset load error when source path changes
   useEffect(() => {
@@ -203,10 +225,15 @@ export const VideoCard: React.FC<VideoCardProps> = ({
 
     const startClientX = e.clientX;
     const startClientY = e.clientY;
+    let pushedUndo = false;
 
     const onMove = (ev: PointerEvent) => {
       const dx = (ev.clientX - startClientX) / zoom;
       const dy = (ev.clientY - startClientY) / zoom;
+      if (!pushedUndo && (Math.abs(dx) > 1 || Math.abs(dy) > 1)) {
+        pushedUndo = true;
+        pushBoardUndoSnapshot();
+      }
       moveItemsTo(
         startPositions.map((p) => ({
           id: p.id,
@@ -243,10 +270,15 @@ export const VideoCard: React.FC<VideoCardProps> = ({
     const maxW = 2600;
     const minH = Math.max(90, Math.round(minW / aspect));
     const maxH = Math.round(maxW / aspect);
+    let pushedUndo = false;
 
     const onMove = (ev: PointerEvent) => {
       const dx = (ev.clientX - startClientX) / zoom;
       const dy = (ev.clientY - startClientY) / zoom;
+      if (!pushedUndo && (Math.abs(dx) > 1 || Math.abs(dy) > 1)) {
+        pushedUndo = true;
+        pushBoardUndoSnapshot();
+      }
 
       let nextW = startW;
       let nextH = startH;
@@ -322,7 +354,10 @@ export const VideoCard: React.FC<VideoCardProps> = ({
     <div
       data-video-card="true"
       onPointerDown={handleCardPointerDown}
-      onDoubleClick={handleOpenStudy}
+      onDoubleClick={(e) => {
+        e.stopPropagation();
+        onFocusCard(item);
+      }}
       onContextMenu={(e) => {
         e.preventDefault();
         e.stopPropagation();
@@ -335,7 +370,7 @@ export const VideoCard: React.FC<VideoCardProps> = ({
         height: `${screenH}px`,
         zIndex: item.zIndex,
         boxShadow: isSelected
-          ? `0 0 0 ${sceneSettings.cardSelectionWidth}px ${sceneSettings.accentColor}, 0 20px 35px rgba(0,0,0,0.75)`
+          ? `0 0 0 ${cardSelectionWidth}px ${accentColor}, 0 20px 35px rgba(0,0,0,0.75)`
           : undefined,
       }}
       className={`group absolute top-0 left-0 rounded-md overflow-hidden bg-black shadow-2xl transition-shadow ${
@@ -344,12 +379,55 @@ export const VideoCard: React.FC<VideoCardProps> = ({
           : 'ring-1 ring-studio-border hover:ring-studio-muted/60 shadow-black/60'
       }`}
     >
-      {/* Video Element */}
+      {/* Media Element (Video or Still Image Reference) */}
       {!showMissingOverlay ? (
+        isImage ? (
+          <img
+            src={mediaUrl}
+            alt={item.title}
+            draggable={false}
+            onError={() => {
+              setLoadError(true);
+              markItemMissing(item.id, true);
+            }}
+            onLoad={(e) => {
+              const img = e.currentTarget;
+              if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+                const naturalAspect = img.naturalWidth / img.naturalHeight;
+                const currentAspect = item.displayWidth / item.displayHeight;
+                if (Math.abs(naturalAspect - currentAspect) > 0.05) {
+                  updateBoardItem(item.id, {
+                    width: img.naturalWidth,
+                    height: img.naturalHeight,
+                    displayHeight: Math.round(item.displayWidth / naturalAspect),
+                  });
+                }
+              }
+            }}
+            style={{
+              transform: item.flipH ? 'scaleX(-1)' : undefined,
+              filter: item.grayscale ? 'grayscale(100%)' : undefined,
+            }}
+            className="w-full h-full object-contain pointer-events-none select-none bg-black"
+          />
+        ) : !isInViewport ? (
+          thumbnailPath ? (
+            <img
+              src={window.anilyzeAPI.getMediaUrl(thumbnailPath)}
+              alt={item.title}
+              draggable={false}
+              className="w-full h-full object-contain pointer-events-none select-none bg-black"
+            />
+          ) : (
+            <div className="w-full h-full bg-studio-surface/90 flex items-center justify-center text-[11px] text-studio-dim select-none pointer-events-none px-3 text-center truncate">
+              {item.title}
+            </div>
+          )
+        ) : (
         <video
           ref={videoRef}
           src={mediaUrl}
-          preload={sceneSettings.videoPreload}
+          preload={videoPreload}
           playsInline
           loop={item.loop && !isTrimmed}
           muted={item.muted}
@@ -383,6 +461,14 @@ export const VideoCard: React.FC<VideoCardProps> = ({
               setIsPlaying(false);
             }
           }}
+          onSeeked={() => {
+            const v = videoRef.current;
+            if (v && pendingScrubTimeRef.current !== null) {
+              const nextT = pendingScrubTimeRef.current;
+              pendingScrubTimeRef.current = null;
+              v.currentTime = nextT;
+            }
+          }}
           onError={() => {
             setLoadError(true);
             markItemMissing(item.id, true);
@@ -407,6 +493,7 @@ export const VideoCard: React.FC<VideoCardProps> = ({
           }}
           className="w-full h-full object-contain pointer-events-none select-none bg-black"
         />
+        )
       ) : (
         <div className="w-full h-full bg-studio-surface flex flex-col items-center justify-center p-4 text-center">
           <AlertTriangle className="w-7 h-7 text-red-400 mb-2" />
@@ -441,7 +528,7 @@ export const VideoCard: React.FC<VideoCardProps> = ({
             <span className="text-[11px] font-medium text-white truncate drop-shadow">
               {item.title}
             </span>
-            {sceneSettings.showCardBadges && (
+            {showCardBadges && !isImage && (
               <>
                 <span className="text-[9px] font-mono px-1 py-0.5 rounded bg-black/60 text-studio-muted shrink-0">
                   {formatFps(item.detectedFps)}
@@ -460,20 +547,53 @@ export const VideoCard: React.FC<VideoCardProps> = ({
             onPointerDown={(e) => e.stopPropagation()}
             onDoubleClick={(e) => e.stopPropagation()}
           >
-            <button
-              onClick={handleOpenStudy}
-              title="Enter Study Mode (Double-click video)"
-              className="flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-studio-accent text-studio-bg hover:bg-studio-accentHover transition-colors"
-            >
-              <Maximize2 className="w-3 h-3" />
-              <span>Study</span>
-            </button>
+            {isImage ? (
+              <>
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    updateBoardItem(item.id, { flipH: !item.flipH });
+                  }}
+                  title="Flip Image Horizontal"
+                  className={`p-1 rounded transition-colors ${
+                    item.flipH
+                      ? 'bg-studio-accent text-studio-bg'
+                      : 'bg-black/60 text-white/80 hover:text-white'
+                  }`}
+                >
+                  <FlipHorizontal2 className="w-3 h-3" />
+                </button>
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    updateBoardItem(item.id, { grayscale: !item.grayscale });
+                  }}
+                  title="Toggle Grayscale"
+                  className={`p-1 rounded transition-colors ${
+                    item.grayscale
+                      ? 'bg-studio-accent text-studio-bg'
+                      : 'bg-black/60 text-white/80 hover:text-white'
+                  }`}
+                >
+                  <Contrast className="w-3 h-3" />
+                </button>
+              </>
+            ) : (
+              <button
+                onClick={handleOpenStudy}
+                title="Enter Study Mode"
+                className="flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-studio-accent text-studio-bg hover:bg-studio-accentHover transition-colors"
+              >
+                <Maximize2 className="w-3 h-3" />
+                <span>Study</span>
+              </button>
+            )}
           </div>
         </div>
       )}
 
-      {/* Bottom Hover Playback Controls */}
-      {!showMissingOverlay && screenW >= 160 && (
+      {/* Bottom Hover Playback Controls (Videos only) */}
+      {!showMissingOverlay && !isImage && screenW >= 160 && (
         <div
           onPointerDown={(e) => e.stopPropagation()}
           onDoubleClick={(e) => e.stopPropagation()}
@@ -481,26 +601,63 @@ export const VideoCard: React.FC<VideoCardProps> = ({
             isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
           }`}
         >
-          {/* Mini scrub bar mapped to trimmed range */}
+          {/* Live Drag-Scrub Bar mapped to trimmed range */}
           <div
-            onClick={(e) => {
+            onPointerDown={(e) => {
+              if (e.button !== 0) return;
+              e.preventDefault();
               e.stopPropagation();
+              const barEl = e.currentTarget;
               const v = videoRef.current;
-              if (!v || !v.duration) return;
-              const { start, end } = getTrimBounds(v.duration);
-              const rect = e.currentTarget.getBoundingClientRect();
-              const ratio = Math.max(
-                0,
-                Math.min(1, (e.clientX - rect.left) / rect.width)
-              );
-              v.currentTime = start + ratio * (end - start);
-              setProgress(ratio);
+              if (!v || !Number.isFinite(v.duration) || v.duration <= 0) return;
+
+              setIsPlaying(false);
+              setIsScrubbing(true);
+              v.pause();
+
+              const seekFromClientX = (clientX: number) => {
+                const rect = barEl.getBoundingClientRect();
+                const ratio = Math.max(
+                  0,
+                  Math.min(1, (clientX - rect.left) / Math.max(1, rect.width))
+                );
+                const { start, end } = getTrimBounds(v.duration);
+                const targetTime = start + ratio * (end - start);
+                setProgress(ratio);
+                if (v.seeking) {
+                  pendingScrubTimeRef.current = targetTime;
+                } else {
+                  pendingScrubTimeRef.current = null;
+                  v.currentTime = targetTime;
+                }
+              };
+
+              seekFromClientX(e.clientX);
+
+              const onMove = (ev: PointerEvent) => seekFromClientX(ev.clientX);
+              const onUp = () => {
+                setIsScrubbing(false);
+                window.removeEventListener('pointermove', onMove);
+                window.removeEventListener('pointerup', onUp);
+              };
+              window.addEventListener('pointermove', onMove);
+              window.addEventListener('pointerup', onUp);
             }}
-            className="w-full h-1.5 bg-white/20 rounded-full overflow-hidden mb-1.5 cursor-pointer hover:h-2 transition-all"
+            className="relative w-full h-3 flex items-center mb-1 cursor-ew-resize group/scrub"
           >
+            <div className="w-full h-1.5 group-hover/scrub:h-2 bg-white/20 rounded-full overflow-hidden transition-all">
+              <div
+                className="h-full bg-studio-accent"
+                style={{ width: `${Math.min(100, Math.max(0, progress * 100))}%` }}
+              />
+            </div>
             <div
-              className="h-full bg-studio-accent"
-              style={{ width: `${Math.min(100, Math.max(0, progress * 100))}%` }}
+              style={{ left: `${Math.min(100, Math.max(0, progress * 100))}%` }}
+              className={`absolute -translate-x-1/2 rounded-full bg-white border border-studio-accent shadow pointer-events-none transition-transform ${
+                isScrubbing
+                  ? 'w-3 h-3 scale-110'
+                  : 'w-2.5 h-2.5 opacity-0 group-hover/scrub:opacity-100'
+              }`}
             />
           </div>
 
@@ -625,3 +782,5 @@ export const VideoCard: React.FC<VideoCardProps> = ({
     </div>
   );
 };
+
+export const VideoCard = React.memo(VideoCardComponent);

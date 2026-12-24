@@ -41,6 +41,7 @@ const MIME_MAP: Record<string, string> = {
   '.jpeg': 'image/jpeg',
   '.png': 'image/png',
   '.webp': 'image/webp',
+  '.bmp': 'image/bmp',
 };
 
 let mainWindow: BrowserWindow | null = null;

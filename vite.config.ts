@@ -4,6 +4,7 @@ import electron from 'vite-plugin-electron/simple';
 import react from '@vitejs/plugin-react';
 
 export default defineConfig({
+  base: './',
   plugins: [
     react(),
     electron({
@@ -43,6 +44,6 @@ export default defineConfig({
   },
   server: {
     port: 5173,
-    strictPort: true,
+    strictPort: false,
   },
 });

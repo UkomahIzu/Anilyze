@@ -3,7 +3,9 @@ import {
   createDefaultStudyClipData,
   type AnimStudyProject,
   type ArcCurve,
+  type BoardGroup,
   type BoardItem,
+  type BoardNote,
   type BoardStroke,
   type GreaseStroke,
   type KeyframeMarker,
@@ -33,6 +35,13 @@ export interface StudyTarget {
   height: number;
 }
 
+export interface BoardSnapshot {
+  items: BoardItem[];
+  boardStrokes: BoardStroke[];
+  boardGroups: BoardGroup[];
+  boardNotes: BoardNote[];
+}
+
 interface ProjectState {
   projectName: string;
   projectFilePath: string | null;
@@ -41,8 +50,15 @@ interface ProjectState {
   items: BoardItem[];
   boardStrokes: BoardStroke[];
   redoBoardStrokes: BoardStroke[];
+  boardGroups: BoardGroup[];
+  boardNotes: BoardNote[];
+  boardUndoStack: BoardSnapshot[];
+  boardRedoStack: BoardSnapshot[];
   selectedItemId: string | null;
   selectedItemIds: string[];
+  selectedNoteId: string | null;
+  selectedGroupId: string | null;
+  clipboard: { items: BoardItem[]; note: BoardNote | null } | null;
   activeStudyTarget: StudyTarget | null;
   libraryStudyData: Record<string, StudyClipData>;
   studyUndoStack: Array<{ strokes: GreaseStroke[]; arcs: ArcCurve[] }>;
@@ -52,6 +68,17 @@ interface ProjectState {
   setBoardCamera: (camera: ViewportTransform) => void;
   resetCamera: () => void;
   fitAllItems: (viewportWidth: number, viewportHeight: number) => void;
+  frameSelectionOrAll: (viewportWidth: number, viewportHeight: number) => void;
+  focusItemInViewport: (
+    id: string,
+    viewportWidth: number,
+    viewportHeight: number
+  ) => void;
+  pushBoardUndoSnapshot: () => void;
+  undoBoard: () => void;
+  redoBoard: () => void;
+  selectAllItems: () => void;
+  cutSelectionToClipboard: () => boolean;
   setProjectName: (name: string) => void;
   newScene: () => void;
   saveScene: () => Promise<boolean>;
@@ -67,6 +94,13 @@ interface ProjectState {
   selectItem: (id: string | null) => void;
   setSelectedItemIds: (ids: string[]) => void;
   toggleSelectItem: (id: string) => void;
+  selectNote: (id: string | null) => void;
+  selectGroup: (id: string | null) => void;
+  clearAllSelection: () => void;
+  copySelectionToClipboard: () => boolean;
+  pasteFromClipboard: () => boolean;
+  duplicateSelection: () => boolean;
+  deleteCurrentSelection: () => void;
   bringToFront: (id: string) => void;
   moveItemsTo: (positions: Array<{ id: string; x: number; y: number }>) => void;
   deleteItems: (ids: string[]) => void;
@@ -80,6 +114,11 @@ interface ProjectState {
     worldX: number,
     worldY: number
   ) => Promise<BoardItem[]>;
+  addImageItemsFromPaths: (
+    filePaths: string[],
+    worldX: number,
+    worldY: number
+  ) => BoardItem[];
   updateBoardItem: (id: string, patch: Partial<BoardItem>) => void;
   duplicateItem: (id: string) => void;
   deleteItem: (id: string) => void;
@@ -91,6 +130,22 @@ interface ProjectState {
   undoBoardStroke: () => void;
   redoBoardStroke: () => void;
   clearBoardStrokes: () => void;
+
+  // Unreal-style Comment Box Grouper (C)
+  createGroupFromSelection: (fallbackCenter?: { x: number; y: number }) => BoardGroup;
+  updateBoardGroup: (id: string, patch: Partial<BoardGroup>) => void;
+  moveBoardGroupWithContents: (
+    groupId: string,
+    nextX: number,
+    nextY: number,
+    childPositions: Array<{ id: string; x: number; y: number }>
+  ) => void;
+  deleteBoardGroup: (id: string) => void;
+
+  // Canvas Sticky Notes (N)
+  createBoardNote: (worldX: number, worldY: number) => BoardNote;
+  updateBoardNote: (id: string, patch: Partial<BoardNote>) => void;
+  deleteBoardNote: (id: string) => void;
 
   openStudyForBoardItem: (id: string) => void;
   openStudyForLibraryVideo: (video: LibraryVideoItem) => void;
@@ -145,6 +200,65 @@ function computeInitialCardSize(width: number, height: number): {
   return { displayWidth, displayHeight };
 }
 
+function buildLibraryVideosForProject(
+  savedVideos: LibraryVideoItem[] | undefined,
+  boardItems: BoardItem[]
+): LibraryVideoItem[] {
+  const result: LibraryVideoItem[] = Array.isArray(savedVideos)
+    ? [...savedVideos]
+    : [];
+  const byId = new Set(result.map((v) => v.id));
+  const rootByPath = new Map<string, LibraryVideoItem>();
+  for (const v of result) {
+    if (!v.parentVideoId) {
+      rootByPath.set(v.filePath.toLowerCase(), v);
+    }
+  }
+
+  for (const item of boardItems) {
+    if (item.mediaType === 'image') continue;
+    if (item.videoId && byId.has(item.videoId)) continue;
+    const pathKey = item.filePath.toLowerCase();
+    const existingRoot = rootByPath.get(pathKey);
+    const id = item.videoId || generateId('vid');
+    const reconstructed: LibraryVideoItem = {
+      id,
+      parentVideoId: existingRoot ? existingRoot.id : null,
+      title: item.title,
+      filePath: item.filePath,
+      folderId: existingRoot?.folderId ?? null,
+      thumbnailPath: existingRoot?.thumbnailPath ?? null,
+      durationSec: item.durationSec || 0,
+      detectedFps: item.detectedFps || 24,
+      width: item.width || 1280,
+      height: item.height || 720,
+      format: item.filePath.split('.').pop()?.toLowerCase() || 'mp4',
+      addedAt: Date.now(),
+      proxyPath: item.proxyPath ?? null,
+      trimStartSec: item.trimStartSec ?? 0,
+      trimEndSec: item.trimEndSec ?? null,
+    };
+    result.push(reconstructed);
+    byId.add(id);
+    if (!existingRoot) {
+      rootByPath.set(pathKey, reconstructed);
+      // Generate thumbnail in background if missing
+      window.anilyzeAPI.generateThumbnail(id, item.filePath).then((thumb) => {
+        if (!thumb) return;
+        useLibraryStore.setState((s) => ({
+          videos: s.videos.map((v) =>
+            v.id === id || v.parentVideoId === id
+              ? { ...v, thumbnailPath: v.thumbnailPath ?? thumb }
+              : v
+          ),
+        }));
+      });
+    }
+  }
+
+  return result;
+}
+
 export const useProjectStore = create<ProjectState>((set, get) => ({
   projectName: 'Untitled Board',
   projectFilePath: null,
@@ -153,8 +267,15 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
   items: [],
   boardStrokes: [],
   redoBoardStrokes: [],
+  boardGroups: [],
+  boardNotes: [],
+  boardUndoStack: [],
+  boardRedoStack: [],
   selectedItemId: null,
   selectedItemIds: [],
+  selectedNoteId: null,
+  selectedGroupId: null,
+  clipboard: null,
   activeStudyTarget: null,
   libraryStudyData: {},
   studyUndoStack: [],
@@ -167,7 +288,8 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
 
   setProjectName: (name) => set({ projectName: name.trim() || 'Untitled Board', isDirty: true }),
 
-  newScene: () =>
+  newScene: () => {
+    useLibraryStore.getState().resetProjectLibrary();
     set({
       projectName: 'Untitled Board',
       projectFilePath: null,
@@ -176,16 +298,26 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       items: [],
       boardStrokes: [],
       redoBoardStrokes: [],
+      boardGroups: [],
+      boardNotes: [],
+      boardUndoStack: [],
+      boardRedoStack: [],
       selectedItemId: null,
+      selectedItemIds: [],
+      selectedNoteId: null,
+      selectedGroupId: null,
       activeStudyTarget: null,
+      libraryStudyData: {},
       missingItemFiles: {},
-    }),
+    });
+  },
 
   saveScene: async () => {
     const state = get();
     if (!state.projectFilePath) {
       return state.saveSceneAs();
     }
+    const lib = useLibraryStore.getState();
     const payload: AnimStudyProject = {
       version: 1,
       name: state.projectName,
@@ -193,6 +325,12 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       boardCamera: state.boardCamera,
       items: state.items,
       boardStrokes: state.boardStrokes,
+      boardGroups: state.boardGroups,
+      boardNotes: state.boardNotes,
+      library: {
+        folders: lib.folders,
+        videos: lib.videos,
+      },
     };
     const ok = await window.anilyzeAPI.saveProject(state.projectFilePath, payload);
     if (ok) {
@@ -209,6 +347,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
 
   saveSceneAs: async () => {
     const state = get();
+    const lib = useLibraryStore.getState();
     const payload: AnimStudyProject = {
       version: 1,
       name: state.projectName,
@@ -216,6 +355,12 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       boardCamera: state.boardCamera,
       items: state.items,
       boardStrokes: state.boardStrokes,
+      boardGroups: state.boardGroups,
+      boardNotes: state.boardNotes,
+      library: {
+        folders: lib.folders,
+        videos: lib.videos,
+      },
     };
     const savedPath = await window.anilyzeAPI.saveProjectAsDialog(
       state.projectName,
@@ -258,18 +403,33 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     if (!opened) return false;
     const { filePath, project } = opened;
     const loadedName = project.name || getFileNameWithoutExt(filePath);
+    const loadedItems = Array.isArray(project.items) ? project.items : [];
+    const hydratedVideos = buildLibraryVideosForProject(
+      project.library?.videos,
+      loadedItems
+    );
     set({
       projectName: loadedName,
       projectFilePath: filePath,
       isDirty: false,
       boardCamera: project.boardCamera || { x: 0, y: 0, zoom: 1 },
-      items: Array.isArray(project.items) ? project.items : [],
+      items: loadedItems,
       boardStrokes: Array.isArray(project.boardStrokes) ? project.boardStrokes : [],
       redoBoardStrokes: [],
+      boardGroups: Array.isArray(project.boardGroups) ? project.boardGroups : [],
+      boardNotes: Array.isArray(project.boardNotes) ? project.boardNotes : [],
+      boardUndoStack: [],
+      boardRedoStack: [],
       selectedItemId: null,
+      selectedItemIds: [],
+      selectedNoteId: null,
+      selectedGroupId: null,
       activeStudyTarget: null,
       missingItemFiles: {},
     });
+    await useLibraryStore
+      .getState()
+      .loadProjectLibrary(project.library?.folders || [], hydratedVideos);
     useUIStore.getState().setMode('board');
     useLibraryStore.getState().registerRecentBoard(loadedName, filePath);
     const missingCount = await get().verifyBoardItemFiles();
@@ -298,18 +458,33 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       return false;
     }
     const loadedName = project.name || getFileNameWithoutExt(filePath);
+    const loadedItems = Array.isArray(project.items) ? project.items : [];
+    const hydratedVideos = buildLibraryVideosForProject(
+      project.library?.videos,
+      loadedItems
+    );
     set({
       projectName: loadedName,
       projectFilePath: filePath,
       isDirty: false,
       boardCamera: project.boardCamera || { x: 0, y: 0, zoom: 1 },
-      items: Array.isArray(project.items) ? project.items : [],
+      items: loadedItems,
       boardStrokes: Array.isArray(project.boardStrokes) ? project.boardStrokes : [],
       redoBoardStrokes: [],
+      boardGroups: Array.isArray(project.boardGroups) ? project.boardGroups : [],
+      boardNotes: Array.isArray(project.boardNotes) ? project.boardNotes : [],
+      boardUndoStack: [],
+      boardRedoStack: [],
       selectedItemId: null,
+      selectedItemIds: [],
+      selectedNoteId: null,
+      selectedGroupId: null,
       activeStudyTarget: null,
       missingItemFiles: {},
     });
+    await useLibraryStore
+      .getState()
+      .loadProjectLibrary(project.library?.folders || [], hydratedVideos);
     useUIStore.getState().setMode('board');
     useLibraryStore.getState().registerRecentBoard(loadedName, filePath);
     const missingCount = await get().verifyBoardItemFiles();
@@ -368,21 +543,36 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
   },
 
   fitAllItems: (viewportWidth, viewportHeight) => {
-    const { items } = get();
-    if (items.length === 0 || viewportWidth <= 0 || viewportHeight <= 0) {
-      set({ boardCamera: { x: 0, y: 0, zoom: 1 } });
-      return;
-    }
+    const { items, boardNotes, boardGroups } = get();
+    if (viewportWidth <= 0 || viewportHeight <= 0) return;
 
     let minX = Infinity;
     let minY = Infinity;
     let maxX = -Infinity;
     let maxY = -Infinity;
+
     for (const item of items) {
       minX = Math.min(minX, item.x);
       minY = Math.min(minY, item.y);
       maxX = Math.max(maxX, item.x + item.displayWidth);
       maxY = Math.max(maxY, item.y + item.displayHeight);
+    }
+    for (const note of boardNotes) {
+      minX = Math.min(minX, note.x);
+      minY = Math.min(minY, note.y);
+      maxX = Math.max(maxX, note.x + note.width);
+      maxY = Math.max(maxY, note.y + note.height);
+    }
+    for (const group of boardGroups) {
+      minX = Math.min(minX, group.x);
+      minY = Math.min(minY, group.y);
+      maxX = Math.max(maxX, group.x + group.width);
+      maxY = Math.max(maxY, group.y + group.height);
+    }
+
+    if (!Number.isFinite(minX)) {
+      set({ boardCamera: { x: 0, y: 0, zoom: 1 } });
+      return;
     }
 
     const contentW = Math.max(1, maxX - minX);
@@ -391,7 +581,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     const zoom = Math.max(
       0.15,
       Math.min(
-        1.5,
+        2.5,
         Math.min(
           (viewportWidth - padding * 2) / contentW,
           (viewportHeight - padding * 2) / contentH
@@ -407,13 +597,208 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     set({ boardCamera: { x, y, zoom } });
   },
 
+  frameSelectionOrAll: (viewportWidth, viewportHeight) => {
+    if (viewportWidth <= 0 || viewportHeight <= 0) return;
+    const {
+      items,
+      boardNotes,
+      boardGroups,
+      selectedItemIds,
+      selectedNoteId,
+      selectedGroupId,
+    } = get();
+
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+
+    if (selectedItemIds.length > 0) {
+      for (const item of items) {
+        if (!selectedItemIds.includes(item.id)) continue;
+        minX = Math.min(minX, item.x);
+        minY = Math.min(minY, item.y);
+        maxX = Math.max(maxX, item.x + item.displayWidth);
+        maxY = Math.max(maxY, item.y + item.displayHeight);
+      }
+    } else if (selectedNoteId) {
+      const note = boardNotes.find((n) => n.id === selectedNoteId);
+      if (note) {
+        minX = note.x;
+        minY = note.y;
+        maxX = note.x + note.width;
+        maxY = note.y + note.height;
+      }
+    } else if (selectedGroupId) {
+      const group = boardGroups.find((g) => g.id === selectedGroupId);
+      if (group) {
+        minX = group.x;
+        minY = group.y;
+        maxX = group.x + group.width;
+        maxY = group.y + group.height;
+      }
+    }
+
+    if (!Number.isFinite(minX)) {
+      get().fitAllItems(viewportWidth, viewportHeight);
+      return;
+    }
+
+    const contentW = Math.max(1, maxX - minX);
+    const contentH = Math.max(1, maxY - minY);
+    const padding = 56;
+    const availW = Math.max(80, viewportWidth - padding * 2);
+    const availH = Math.max(80, viewportHeight - padding * 2);
+    const zoom = Math.max(
+      0.15,
+      Math.min(3.0, Math.min(availW / contentW, availH / contentH))
+    );
+    const centerX = (minX + maxX) / 2;
+    const centerY = (minY + maxY) / 2;
+    set({
+      boardCamera: {
+        x: viewportWidth / 2 - centerX * zoom,
+        y: viewportHeight / 2 - centerY * zoom,
+        zoom,
+      },
+    });
+  },
+
+  pushBoardUndoSnapshot: () => {
+    const s = get();
+    const limit = Math.max(
+      5,
+      useUIStore.getState().sceneSettings.maxUndoHistory || 50
+    );
+    const snapshot: BoardSnapshot = {
+      items: structuredClone(s.items),
+      boardStrokes: structuredClone(s.boardStrokes),
+      boardGroups: structuredClone(s.boardGroups),
+      boardNotes: structuredClone(s.boardNotes),
+    };
+    set((prev) => ({
+      boardUndoStack: [...prev.boardUndoStack.slice(-(limit - 1)), snapshot],
+      boardRedoStack: [],
+    }));
+  },
+
+  undoBoard: () => {
+    const s = get();
+    if (s.boardUndoStack.length === 0) return;
+    const limit = Math.max(
+      5,
+      useUIStore.getState().sceneSettings.maxUndoHistory || 50
+    );
+    const prevSnapshot = s.boardUndoStack[s.boardUndoStack.length - 1];
+    const currentSnapshot: BoardSnapshot = {
+      items: structuredClone(s.items),
+      boardStrokes: structuredClone(s.boardStrokes),
+      boardGroups: structuredClone(s.boardGroups),
+      boardNotes: structuredClone(s.boardNotes),
+    };
+    set({
+      items: prevSnapshot.items,
+      boardStrokes: prevSnapshot.boardStrokes,
+      boardGroups: prevSnapshot.boardGroups,
+      boardNotes: prevSnapshot.boardNotes,
+      boardUndoStack: s.boardUndoStack.slice(0, -1),
+      boardRedoStack: [...s.boardRedoStack.slice(-(limit - 1)), currentSnapshot],
+      selectedItemId: null,
+      selectedItemIds: [],
+      selectedNoteId: null,
+      selectedGroupId: null,
+      isDirty: true,
+    });
+  },
+
+  redoBoard: () => {
+    const s = get();
+    if (s.boardRedoStack.length === 0) return;
+    const limit = Math.max(
+      5,
+      useUIStore.getState().sceneSettings.maxUndoHistory || 50
+    );
+    const nextSnapshot = s.boardRedoStack[s.boardRedoStack.length - 1];
+    const currentSnapshot: BoardSnapshot = {
+      items: structuredClone(s.items),
+      boardStrokes: structuredClone(s.boardStrokes),
+      boardGroups: structuredClone(s.boardGroups),
+      boardNotes: structuredClone(s.boardNotes),
+    };
+    set({
+      items: nextSnapshot.items,
+      boardStrokes: nextSnapshot.boardStrokes,
+      boardGroups: nextSnapshot.boardGroups,
+      boardNotes: nextSnapshot.boardNotes,
+      boardRedoStack: s.boardRedoStack.slice(0, -1),
+      boardUndoStack: [...s.boardUndoStack.slice(-(limit - 1)), currentSnapshot],
+      selectedItemId: null,
+      selectedItemIds: [],
+      selectedNoteId: null,
+      selectedGroupId: null,
+      isDirty: true,
+    });
+  },
+
+  selectAllItems: () =>
+    set((s) => ({
+      selectedItemIds: s.items.map((i) => i.id),
+      selectedItemId: s.items.length > 0 ? s.items[s.items.length - 1].id : null,
+      selectedNoteId: null,
+      selectedGroupId: null,
+    })),
+
+  cutSelectionToClipboard: () => {
+    const copied = get().copySelectionToClipboard();
+    if (!copied) return false;
+    get().deleteCurrentSelection();
+    return true;
+  },
+
+  focusItemInViewport: (id, viewportWidth, viewportHeight) => {
+    const item = get().items.find((i) => i.id === id);
+    if (!item || viewportWidth <= 0 || viewportHeight <= 0) return;
+
+    const padding = 36;
+    const availW = Math.max(80, viewportWidth - padding * 2);
+    const availH = Math.max(80, viewportHeight - padding * 2);
+    const targetZoom = Math.max(
+      0.15,
+      Math.min(
+        4.0,
+        Math.min(
+          availW / Math.max(1, item.displayWidth),
+          availH / Math.max(1, item.displayHeight)
+        )
+      )
+    );
+
+    const centerX = item.x + item.displayWidth / 2;
+    const centerY = item.y + item.displayHeight / 2;
+    const x = viewportWidth / 2 - centerX * targetZoom;
+    const y = viewportHeight / 2 - centerY * targetZoom;
+
+    set({
+      boardCamera: { x, y, zoom: targetZoom },
+      selectedItemId: id,
+      selectedItemIds: [id],
+    });
+  },
+
   selectItem: (id) =>
-    set({ selectedItemId: id, selectedItemIds: id ? [id] : [] }),
+    set({
+      selectedItemId: id,
+      selectedItemIds: id ? [id] : [],
+      selectedNoteId: null,
+      selectedGroupId: null,
+    }),
 
   setSelectedItemIds: (ids) =>
     set({
       selectedItemIds: ids,
       selectedItemId: ids.length > 0 ? ids[ids.length - 1] : null,
+      selectedNoteId: null,
+      selectedGroupId: null,
     }),
 
   toggleSelectItem: (id) =>
@@ -425,8 +810,175 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       return {
         selectedItemIds: next,
         selectedItemId: next.length > 0 ? next[next.length - 1] : null,
+        selectedNoteId: null,
+        selectedGroupId: null,
       };
     }),
+
+  selectNote: (id) =>
+    set({
+      selectedNoteId: id,
+      selectedGroupId: null,
+      selectedItemId: null,
+      selectedItemIds: [],
+    }),
+
+  selectGroup: (id) =>
+    set({
+      selectedGroupId: id,
+      selectedNoteId: null,
+      selectedItemId: null,
+      selectedItemIds: [],
+    }),
+
+  clearAllSelection: () =>
+    set({
+      selectedItemId: null,
+      selectedItemIds: [],
+      selectedNoteId: null,
+      selectedGroupId: null,
+    }),
+
+  copySelectionToClipboard: () => {
+    const { items, selectedItemIds, boardNotes, selectedNoteId } = get();
+    if (selectedItemIds.length > 0) {
+      const copied = items
+        .filter((i) => selectedItemIds.includes(i.id))
+        .map((i) => structuredClone(i));
+      if (copied.length > 0) {
+        set({ clipboard: { items: copied, note: null } });
+        return true;
+      }
+    }
+    if (selectedNoteId) {
+      const note = boardNotes.find((n) => n.id === selectedNoteId);
+      if (note) {
+        set({ clipboard: { items: [], note: structuredClone(note) } });
+        return true;
+      }
+    }
+    return false;
+  },
+
+  pasteFromClipboard: () => {
+    const { clipboard, items } = get();
+    if (!clipboard) return false;
+    if (clipboard.items.length > 0) {
+      get().pushBoardUndoSnapshot();
+      let maxZ = items.reduce((acc, item) => Math.max(acc, item.zIndex), 0);
+      const pastedItems: BoardItem[] = clipboard.items.map((src) => {
+        maxZ += 1;
+        return {
+          ...structuredClone(src),
+          id: generateId(src.mediaType === 'image' ? 'img' : 'card'),
+          x: src.x + 36,
+          y: src.y + 36,
+          zIndex: maxZ,
+        };
+      });
+      set((s) => ({
+        items: [...s.items, ...pastedItems],
+        selectedItemIds: pastedItems.map((i) => i.id),
+        selectedItemId: pastedItems[pastedItems.length - 1]?.id ?? null,
+        selectedNoteId: null,
+        selectedGroupId: null,
+        clipboard: {
+          items: pastedItems.map((i) => structuredClone(i)),
+          note: null,
+        },
+        isDirty: true,
+      }));
+      // Register pasted video copies as sub-videos under original in Library
+      for (const p of pastedItems) {
+        if (p.mediaType === 'image') continue;
+        useLibraryStore
+          .getState()
+          .createDuplicateSubVideo({
+            sourceVideoId: p.videoId,
+            filePath: p.filePath,
+            title: p.title,
+            detectedFps: p.detectedFps,
+            durationSec: p.durationSec,
+            width: p.width,
+            height: p.height,
+            proxyPath: p.proxyPath,
+            trimStartSec: p.trimStartSec,
+            trimEndSec: p.trimEndSec,
+          })
+          .then((sub) => {
+            set((s) => ({
+              items: s.items.map((item) =>
+                item.id === p.id
+                  ? { ...item, videoId: sub.id, title: sub.title }
+                  : item
+              ),
+            }));
+          });
+      }
+      return true;
+    }
+    if (clipboard.note) {
+      get().pushBoardUndoSnapshot();
+      const pastedNote: BoardNote = {
+        ...structuredClone(clipboard.note),
+        id: generateId('note'),
+        x: clipboard.note.x + 32,
+        y: clipboard.note.y + 32,
+      };
+      set((s) => ({
+        boardNotes: [...s.boardNotes, pastedNote],
+        selectedNoteId: pastedNote.id,
+        selectedGroupId: null,
+        selectedItemId: null,
+        selectedItemIds: [],
+        clipboard: { items: [], note: structuredClone(pastedNote) },
+        isDirty: true,
+      }));
+      return true;
+    }
+    return false;
+  },
+
+  duplicateSelection: () => {
+    const { selectedItemIds, selectedNoteId, boardNotes } = get();
+    if (selectedItemIds.length > 0) {
+      for (const id of selectedItemIds) {
+        get().duplicateItem(id);
+      }
+      return true;
+    }
+    if (selectedNoteId) {
+      const src = boardNotes.find((n) => n.id === selectedNoteId);
+      if (!src) return false;
+      get().pushBoardUndoSnapshot();
+      const copy: BoardNote = {
+        ...structuredClone(src),
+        id: generateId('note'),
+        x: src.x + 28,
+        y: src.y + 28,
+      };
+      set((s) => ({
+        boardNotes: [...s.boardNotes, copy],
+        selectedNoteId: copy.id,
+        isDirty: true,
+      }));
+      return true;
+    }
+    return false;
+  },
+
+  deleteCurrentSelection: () => {
+    const { selectedItemIds, selectedNoteId, selectedGroupId } = get();
+    if (selectedItemIds.length > 0) {
+      get().deleteItems(selectedItemIds);
+    } else if (selectedNoteId) {
+      get().deleteBoardNote(selectedNoteId);
+      set({ selectedNoteId: null });
+    } else if (selectedGroupId) {
+      get().deleteBoardGroup(selectedGroupId);
+      set({ selectedGroupId: null });
+    }
+  },
 
   moveItemsTo: (positions) => {
     if (positions.length === 0) return;
@@ -442,6 +994,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
 
   deleteItems: (ids) => {
     if (ids.length === 0) return;
+    get().pushBoardUndoSnapshot();
     const idSet = new Set(ids);
     set((s) => ({
       items: s.items.filter((item) => !idSet.has(item.id)),
@@ -471,6 +1024,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     }),
 
   addBoardItemFromLibrary: (video, worldX, worldY) => {
+    get().pushBoardUndoSnapshot();
     const { items } = get();
     const { sceneSettings } = useUIStore.getState();
     const maxZ = items.reduce((acc, item) => Math.max(acc, item.zIndex), 0);
@@ -515,6 +1069,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
   addBoardItemsFromPaths: async (filePaths, worldX, worldY) => {
     const validPaths = filePaths.filter((p) => p && isSupportedVideoPath(p));
     if (validPaths.length === 0) return [];
+    get().pushBoardUndoSnapshot();
 
     const created: BoardItem[] = [];
     for (let i = 0; i < validPaths.length; i++) {
@@ -574,37 +1129,113 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     return created;
   },
 
+  addImageItemsFromPaths: (filePaths, worldX, worldY) => {
+    if (filePaths.length === 0) return [];
+    get().pushBoardUndoSnapshot();
+    const created: BoardItem[] = [];
+    for (let i = 0; i < filePaths.length; i++) {
+      const filePath = filePaths[i];
+      const currentItems = get().items;
+      const maxZ = currentItems.reduce((acc, item) => Math.max(acc, item.zIndex), 0);
+      const displayWidth = 360;
+      const displayHeight = 270;
+      const offset = i * 32;
+      const newItem: BoardItem = {
+        id: generateId('img'),
+        mediaType: 'image',
+        title: getFileNameWithoutExt(filePath),
+        filePath,
+        detectedFps: 24,
+        durationSec: 0,
+        width: displayWidth,
+        height: displayHeight,
+        x: Math.round(worldX - displayWidth / 2 + offset),
+        y: Math.round(worldY - displayHeight / 2 + offset),
+        displayWidth,
+        displayHeight,
+        zIndex: maxZ + 1,
+        loop: false,
+        muted: true,
+        speed: 1,
+        isReversed: false,
+        flipH: false,
+        grayscale: false,
+        study: createDefaultStudyClipData(),
+      };
+      created.push(newItem);
+      set((s) => ({
+        items: [...s.items, newItem],
+        selectedItemId: newItem.id,
+        selectedItemIds: [newItem.id],
+        isDirty: true,
+      }));
+    }
+    return created;
+  },
+
   updateBoardItem: (id, patch) =>
     set((s) => ({
       items: s.items.map((item) => (item.id === id ? { ...item, ...patch } : item)),
       isDirty: true,
     })),
 
-  duplicateItem: (id) =>
-    set((s) => {
-      const source = s.items.find((i) => i.id === id);
-      if (!source) return s;
-      const maxZ = s.items.reduce((acc, item) => Math.max(acc, item.zIndex), 0);
-      const copy: BoardItem = {
-        ...structuredClone(source),
-        id: generateId('card'),
-        x: source.x + 32,
-        y: source.y + 32,
-        zIndex: maxZ + 1,
-      };
-      return {
-        items: [...s.items, copy],
-        selectedItemId: copy.id,
-        isDirty: true,
-      };
-    }),
+  duplicateItem: (id) => {
+    const state = get();
+    const source = state.items.find((i) => i.id === id);
+    if (!source) return;
+    get().pushBoardUndoSnapshot();
+    const maxZ = state.items.reduce((acc, item) => Math.max(acc, item.zIndex), 0);
+    const copyId = generateId('card');
+    const copy: BoardItem = {
+      ...structuredClone(source),
+      id: copyId,
+      x: source.x + 32,
+      y: source.y + 32,
+      zIndex: maxZ + 1,
+    };
+    set((s) => ({
+      items: [...s.items, copy],
+      selectedItemId: copy.id,
+      selectedItemIds: [copy.id],
+      isDirty: true,
+    }));
 
-  deleteItem: (id) =>
+    // Register duplicated video clip as a sub-video under the original video in the Library Sidebar
+    if (source.mediaType === 'image') return;
+    useLibraryStore
+      .getState()
+      .createDuplicateSubVideo({
+        sourceVideoId: source.videoId,
+        filePath: source.filePath,
+        title: source.title,
+        detectedFps: source.detectedFps,
+        durationSec: source.durationSec,
+        width: source.width,
+        height: source.height,
+        proxyPath: source.proxyPath,
+        trimStartSec: source.trimStartSec,
+        trimEndSec: source.trimEndSec,
+      })
+      .then((subVideo) => {
+        set((s) => ({
+          items: s.items.map((item) =>
+            item.id === copyId
+              ? { ...item, videoId: subVideo.id, title: subVideo.title }
+              : item
+          ),
+        }));
+      });
+  },
+
+  deleteItem: (id) => {
+    get().pushBoardUndoSnapshot();
     set((s) => ({
       items: s.items.filter((item) => item.id !== id),
       selectedItemId: s.selectedItemId === id ? null : s.selectedItemId,
+      selectedItemIds: s.selectedItemIds.filter((i) => i !== id),
       isDirty: true,
-    })),
+    }));
+  },
 
   relocateBoardItem: async (id) => {
     const newPath = await window.anilyzeAPI.relocateFileDialog();
@@ -642,12 +1273,14 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       return { missingItemFiles: next };
     }),
 
-  addBoardStroke: (stroke) =>
+  addBoardStroke: (stroke) => {
+    get().pushBoardUndoSnapshot();
     set((s) => ({
       boardStrokes: [...s.boardStrokes, stroke],
       redoBoardStrokes: [],
       isDirty: true,
-    })),
+    }));
+  },
 
   eraseBoardStrokesAt: (worldX, worldY, radiusWorld) =>
     set((s) => {
@@ -671,37 +1304,134 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       };
     }),
 
-  undoBoardStroke: () =>
-    set((s) => {
-      if (s.boardStrokes.length === 0) return s;
-      const last = s.boardStrokes[s.boardStrokes.length - 1];
-      return {
-        boardStrokes: s.boardStrokes.slice(0, -1),
-        redoBoardStrokes: [...s.redoBoardStrokes, last],
-        isDirty: true,
-      };
-    }),
+  undoBoardStroke: () => get().undoBoard(),
 
-  redoBoardStroke: () =>
-    set((s) => {
-      if (s.redoBoardStrokes.length === 0) return s;
-      const next = s.redoBoardStrokes[s.redoBoardStrokes.length - 1];
-      return {
-        boardStrokes: [...s.boardStrokes, next],
-        redoBoardStrokes: s.redoBoardStrokes.slice(0, -1),
-        isDirty: true,
-      };
-    }),
+  redoBoardStroke: () => get().redoBoard(),
 
-  clearBoardStrokes: () =>
-    set((s) => {
-      if (s.boardStrokes.length === 0) return s;
-      return {
-        boardStrokes: [],
-        redoBoardStrokes: [],
-        isDirty: true,
-      };
-    }),
+  clearBoardStrokes: () => {
+    if (get().boardStrokes.length === 0) return;
+    get().pushBoardUndoSnapshot();
+    set({
+      boardStrokes: [],
+      redoBoardStrokes: [],
+      isDirty: true,
+    });
+  },
+
+  createGroupFromSelection: (fallbackCenter) => {
+    get().pushBoardUndoSnapshot();
+    const { items, selectedItemIds, boardGroups } = get();
+    const selected = items.filter((i) => selectedItemIds.includes(i.id));
+    const palette = ['#f59e0b', '#38bdf8', '#22c55e', '#a855f7', '#ef4444'];
+    const color = palette[boardGroups.length % palette.length];
+
+    let x = (fallbackCenter?.x ?? 240) - 240;
+    let y = (fallbackCenter?.y ?? 180) - 160;
+    let width = 480;
+    let height = 320;
+
+    if (selected.length > 0) {
+      let minX = Infinity;
+      let minY = Infinity;
+      let maxX = -Infinity;
+      let maxY = -Infinity;
+      for (const item of selected) {
+        minX = Math.min(minX, item.x);
+        minY = Math.min(minY, item.y);
+        maxX = Math.max(maxX, item.x + item.displayWidth);
+        maxY = Math.max(maxY, item.y + item.displayHeight);
+      }
+      const padX = 32;
+      const padTop = 52;
+      const padBottom = 32;
+      x = Math.round(minX - padX);
+      y = Math.round(minY - padTop);
+      width = Math.max(260, Math.round(maxX - minX + padX * 2));
+      height = Math.max(180, Math.round(maxY - minY + padTop + padBottom));
+    }
+
+    const group: BoardGroup = {
+      id: generateId('grp'),
+      title: `Group ${boardGroups.length + 1}`,
+      color,
+      x,
+      y,
+      width,
+      height,
+    };
+
+    set((s) => ({
+      boardGroups: [...s.boardGroups, group],
+      isDirty: true,
+    }));
+    return group;
+  },
+
+  updateBoardGroup: (id, patch) =>
+    set((s) => ({
+      boardGroups: s.boardGroups.map((g) =>
+        g.id === id ? { ...g, ...patch } : g
+      ),
+      isDirty: true,
+    })),
+
+  moveBoardGroupWithContents: (groupId, nextX, nextY, childPositions) => {
+    const posMap = new Map(childPositions.map((p) => [p.id, p]));
+    set((s) => ({
+      isDirty: true,
+      boardGroups: s.boardGroups.map((g) =>
+        g.id === groupId ? { ...g, x: nextX, y: nextY } : g
+      ),
+      items:
+        posMap.size > 0
+          ? s.items.map((item) => {
+              const pos = posMap.get(item.id);
+              return pos ? { ...item, x: pos.x, y: pos.y } : item;
+            })
+          : s.items,
+    }));
+  },
+
+  deleteBoardGroup: (id) => {
+    get().pushBoardUndoSnapshot();
+    set((s) => ({
+      boardGroups: s.boardGroups.filter((g) => g.id !== id),
+      isDirty: true,
+    }));
+  },
+
+  createBoardNote: (worldX, worldY) => {
+    get().pushBoardUndoSnapshot();
+    const note: BoardNote = {
+      id: generateId('note'),
+      text: '',
+      color: '#f59e0b',
+      fontSize: 13,
+      x: Math.round(worldX - 110),
+      y: Math.round(worldY - 60),
+      width: 220,
+      height: 120,
+    };
+    set((s) => ({
+      boardNotes: [...s.boardNotes, note],
+      isDirty: true,
+    }));
+    return note;
+  },
+
+  updateBoardNote: (id, patch) =>
+    set((s) => ({
+      boardNotes: s.boardNotes.map((n) => (n.id === id ? { ...n, ...patch } : n)),
+      isDirty: true,
+    })),
+
+  deleteBoardNote: (id) => {
+    get().pushBoardUndoSnapshot();
+    set((s) => ({
+      boardNotes: s.boardNotes.filter((n) => n.id !== id),
+      isDirty: true,
+    }));
+  },
 
   openStudyForBoardItem: (id) => {
     const item = get().items.find((i) => i.id === id);

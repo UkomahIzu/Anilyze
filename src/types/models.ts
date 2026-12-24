@@ -20,6 +20,7 @@ export interface VoiceNote {
 
 export interface LibraryVideoItem {
   id: string;
+  parentVideoId?: string | null; // Set when this clip is a duplicated sub-video of an original video
   title: string;
   filePath: string; // Original Windows absolute path (non-destructive link)
   folderId: string | null;
@@ -129,6 +130,7 @@ export interface StudyClipData {
 
 export interface BoardItem {
   id: string;
+  mediaType?: 'video' | 'image'; // defaults to 'video'
   videoId?: string; // Optional reference back to LibraryVideoItem.id
   title: string;
   filePath: string;
@@ -143,11 +145,13 @@ export interface BoardItem {
   displayWidth: number;
   displayHeight: number;
   zIndex: number;
-  // Quick on-card playback defaults
+  // Quick on-card playback defaults (video) & visual toggles (image)
   loop: boolean;
   muted: boolean;
   speed: number;
   isReversed: boolean;
+  flipH?: boolean;
+  grayscale?: boolean;
   trimStartSec?: number;
   trimEndSec?: number | null;
   // Full Study Mode data attached to this clip
@@ -174,6 +178,27 @@ export interface BoardStroke {
   points: BoardStrokePoint[];
 }
 
+export interface BoardGroup {
+  id: string;
+  title: string;
+  color: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface BoardNote {
+  id: string;
+  text: string;
+  color: string;
+  fontSize: number;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 export interface AnimStudyProject {
   version: 1;
   name: string;
@@ -181,6 +206,12 @@ export interface AnimStudyProject {
   boardCamera: ViewportTransform;
   items: BoardItem[];
   boardStrokes?: BoardStroke[];
+  boardGroups?: BoardGroup[];
+  boardNotes?: BoardNote[];
+  library?: {
+    folders: LibraryFolder[];
+    videos: LibraryVideoItem[];
+  };
 }
 
 export interface VideoProbeResult {
@@ -199,6 +230,7 @@ export interface ShortcutStatus {
 }
 
 export const SUPPORTED_VIDEO_EXTENSIONS = ['mp4', 'webm', 'mov', 'mkv', 'gif'] as const;
+export const SUPPORTED_IMAGE_EXTENSIONS = ['png', 'jpg', 'jpeg', 'webp', 'bmp'] as const;
 
 export const PLAYBACK_SPEEDS = [0.25, 0.5, 1, 1.5, 2] as const;
 

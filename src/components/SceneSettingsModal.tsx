@@ -32,7 +32,14 @@ const KEYBINDING_ROWS: Array<{
   action: keyof SceneSettings['keybindings'];
   label: string;
   scope: string;
+  prefix?: string;
 }> = [
+  { action: 'copy', label: 'Copy Selection', scope: 'Board', prefix: 'Ctrl + ' },
+  { action: 'paste', label: 'Paste Selection', scope: 'Board', prefix: 'Ctrl + ' },
+  { action: 'duplicate', label: 'Duplicate Selection', scope: 'Board', prefix: 'Ctrl + ' },
+  { action: 'frameSelection', label: 'Frame Selected / All', scope: 'Board' },
+  { action: 'groupBox', label: 'Group / Comment Box', scope: 'Board' },
+  { action: 'stickyNote', label: 'Add Sticky Note', scope: 'Board' },
   { action: 'selectTool', label: 'Select / View Tool', scope: 'Board & Study' },
   { action: 'drawTool', label: 'Draw / Grease Brush', scope: 'Board & Study' },
   { action: 'eraserTool', label: 'Eraser Tool', scope: 'Board & Study' },
@@ -50,7 +57,9 @@ const FIXED_SHORTCUTS = [
   { label: 'Toggle Click-Through (Global)', keys: 'Ctrl + Shift + T' },
   { label: 'Save / Save As Project', keys: 'Ctrl + S / Ctrl + Shift + S' },
   { label: 'Open Project', keys: 'Ctrl + O' },
-  { label: 'Undo / Redo Drawing', keys: 'Ctrl + Z / Ctrl + Y' },
+  { label: 'Undo / Redo', keys: 'Ctrl + Z / Ctrl + Y' },
+  { label: 'Cut / Select All (Board)', keys: 'Ctrl + X / Ctrl + A' },
+  { label: 'Delete Selection (Board)', keys: 'Del / Backspace' },
   { label: 'Pan Canvas / Viewport', keys: 'Middle-Drag / Space + Drag' },
   { label: 'Play / Pause (Study Mode)', keys: 'Space' },
   { label: 'Step ±1 / ±5 Frames', keys: '← → / Shift + ← →' },
@@ -629,7 +638,9 @@ export const SceneSettingsModal: React.FC = () => {
                               : 'bg-studio-panel border-studio-border hover:border-studio-accent text-studio-text'
                           }`}
                         >
-                          {isRec ? 'Press key...' : currentKey}
+                          {isRec
+                            ? 'Press key...'
+                            : `${row.prefix || ''}${currentKey}`}
                         </button>
                       </div>
                     );

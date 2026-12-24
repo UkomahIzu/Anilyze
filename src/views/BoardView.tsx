@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronRight,
   Clock,
@@ -7,6 +7,7 @@ import {
   FilePlus,
   Focus,
   FolderOpen,
+  Group,
   Maximize,
   Maximize2,
   MousePointer2,
@@ -16,11 +17,14 @@ import {
   Save,
   Scissors,
   Settings,
+  StickyNote,
   Trash2,
   Undo2,
   Upload,
 } from 'lucide-react';
 import { BoardDrawLayer } from '@/components/BoardDrawLayer';
+import { BoardGroupBox } from '@/components/BoardGroupBox';
+import { BoardNoteCard } from '@/components/BoardNoteCard';
 import { ColorPickerPopover } from '@/components/ColorPickerPopover';
 import { LIBRARY_DRAG_MIME } from '@/components/LibrarySidebar';
 import { VideoCard } from '@/components/VideoCard';
@@ -28,6 +32,7 @@ import { useLibraryStore } from '@/store/libraryStore';
 import { useProjectStore } from '@/store/projectStore';
 import { useUIStore } from '@/store/uiStore';
 import type { BoardItem, LibraryVideoItem } from '@/types/models';
+import { isSupportedImagePath, isSupportedVideoPath } from '@/utils/format';
 import { probeAndEnqueueVideos } from '@/utils/importHelper';
 
 type ContextMenuState =
@@ -50,15 +55,29 @@ export const BoardView: React.FC = () => {
     setBoardCamera,
     resetCamera,
     fitAllItems,
+    frameSelectionOrAll,
+    focusItemInViewport,
     items,
     selectedItemIds,
-    selectItem,
+    selectedNoteId,
+    selectedGroupId,
+    clearAllSelection,
     setSelectedItemIds,
+    selectAllItems,
     duplicateItem,
     deleteItem,
-    deleteItems,
+    deleteCurrentSelection,
+    copySelectionToClipboard,
+    cutSelectionToClipboard,
+    pasteFromClipboard,
+    duplicateSelection,
+    undoBoard,
+    redoBoard,
+    boardUndoStack,
+    boardRedoStack,
     openStudyForBoardItem,
     addBoardItemFromLibrary,
+    addImageItemsFromPaths,
     missingItemFiles,
     requestNewScene,
     saveScene,
@@ -66,9 +85,10 @@ export const BoardView: React.FC = () => {
     requestOpenScene,
     requestOpenSceneFromPath,
     boardStrokes,
-    redoBoardStrokes,
-    undoBoardStroke,
-    redoBoardStroke,
+    boardGroups,
+    createGroupFromSelection,
+    boardNotes,
+    createBoardNote,
     clearBoardStrokes,
   } = useProjectStore();
 
@@ -86,15 +106,54 @@ export const BoardView: React.FC = () => {
     setBoardBrushColor,
     boardBrushSize,
     setBoardBrushSize,
+    showToast,
   } = useUIStore();
   const recentBoards = useLibraryStore((s) => s.boards);
+  const libraryVideos = useLibraryStore((s) => s.videos);
+
+  const thumbnailLookup = useMemo(() => {
+    const byId = new Map<string, string>();
+    const byPath = new Map<string, string>();
+    for (const v of libraryVideos) {
+      if (v.thumbnailPath) {
+        byId.set(v.id, v.thumbnailPath);
+        byPath.set(v.filePath.toLowerCase(), v.thumbnailPath);
+      }
+    }
+    return { byId, byPath };
+  }, [libraryVideos]);
 
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const [viewportSize, setViewportSize] = useState({ width: 1600, height: 900 });
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const update = () =>
+      setViewportSize({
+        width: el.clientWidth || 1600,
+        height: el.clientHeight || 900,
+      });
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const preFocusRef = useRef<{
+    itemId: string;
+    camera: { x: number; y: number; zoom: number };
+  } | null>(null);
   const [spacePressed, setSpacePressed] = useState(false);
   const [isPanning, setIsPanning] = useState(false);
   const [isDragOver, setIsDragOver] = useState(false);
   const [contextMenu, setContextMenu] = useState<ContextMenuState>(null);
   const [recentSubmenuOpen, setRecentSubmenuOpen] = useState(false);
+  const [newlyCreatedGroupId, setNewlyCreatedGroupId] = useState<string | null>(
+    null
+  );
+  const [newlyCreatedNoteId, setNewlyCreatedNoteId] = useState<string | null>(
+    null
+  );
   const [selectionBox, setSelectionBox] = useState<{
     left: number;
     top: number;
@@ -119,29 +178,83 @@ export const BoardView: React.FC = () => {
         setContextMenu(null);
         return;
       }
+      const kb = sceneSettings.keybindings;
       if (e.code === 'Space' && !e.repeat) {
         e.preventDefault();
         setSpacePressed(true);
       } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
         e.preventDefault();
         if (e.shiftKey) {
-          redoBoardStroke();
+          redoBoard();
         } else {
-          undoBoardStroke();
+          undoBoard();
         }
       } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
         e.preventDefault();
-        redoBoardStroke();
+        redoBoard();
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') {
+        e.preventDefault();
+        selectAllItems();
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'x') {
+        if (cutSelectionToClipboard()) {
+          e.preventDefault();
+          showToast('Cut selection', 'info');
+        }
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === kb.copy) {
+        if (copySelectionToClipboard()) {
+          e.preventDefault();
+          showToast('Copied selection', 'info');
+        }
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === kb.paste) {
+        if (pasteFromClipboard()) {
+          e.preventDefault();
+        }
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === kb.duplicate) {
+        if (duplicateSelection()) {
+          e.preventDefault();
+        }
       } else if (!e.ctrlKey && !e.metaKey && !e.altKey) {
         const k = e.key.toLowerCase();
-        const kb = sceneSettings.keybindings;
         if (k === kb.selectTool) setBoardTool('select');
         else if (k === kb.drawTool) setBoardTool('draw');
         else if (k === kb.eraserTool) setBoardTool('erase');
+        else if (k === kb.frameSelection) {
+          e.preventDefault();
+          const rect = containerRef.current?.getBoundingClientRect();
+          if (rect) {
+            preFocusRef.current = null;
+            frameSelectionOrAll(rect.width, rect.height);
+          }
+        } else if (k === kb.groupBox) {
+          e.preventDefault();
+          const rect = containerRef.current?.getBoundingClientRect();
+          const center = rect
+            ? {
+                x: (rect.width / 2 - boardCamera.x) / boardCamera.zoom,
+                y: (rect.height / 2 - boardCamera.y) / boardCamera.zoom,
+              }
+            : undefined;
+          const created = createGroupFromSelection(center);
+          setNewlyCreatedGroupId(created.id);
+        } else if (k === kb.stickyNote) {
+          e.preventDefault();
+          const rect = containerRef.current?.getBoundingClientRect();
+          const wx = rect
+            ? (rect.width / 2 - boardCamera.x) / boardCamera.zoom
+            : 240;
+          const wy = rect
+            ? (rect.height / 2 - boardCamera.y) / boardCamera.zoom
+            : 180;
+          const note = createBoardNote(wx, wy);
+          setNewlyCreatedNoteId(note.id);
+        }
       }
-      if ((e.key === 'Delete' || e.key === 'Backspace') && selectedItemIds.length > 0) {
+      if (
+        (e.key === 'Delete' || e.key === 'Backspace') &&
+        (selectedItemIds.length > 0 || selectedNoteId || selectedGroupId)
+      ) {
         e.preventDefault();
-        deleteItems(selectedItemIds);
+        deleteCurrentSelection();
       }
     };
 
@@ -167,12 +280,24 @@ export const BoardView: React.FC = () => {
     };
   }, [
     selectedItemIds,
-    deleteItems,
+    selectedNoteId,
+    selectedGroupId,
+    deleteCurrentSelection,
+    copySelectionToClipboard,
+    cutSelectionToClipboard,
+    pasteFromClipboard,
+    duplicateSelection,
+    selectAllItems,
+    frameSelectionOrAll,
     contextMenu,
-    undoBoardStroke,
-    redoBoardStroke,
+    undoBoard,
+    redoBoard,
     setBoardTool,
     sceneSettings.keybindings,
+    createGroupFromSelection,
+    createBoardNote,
+    boardCamera,
+    showToast,
   ]);
 
   // Close context menu on any outside click
@@ -290,7 +415,7 @@ export const BoardView: React.FC = () => {
         window.removeEventListener('pointerup', onUp);
         setSelectionBox(null);
         if (!didDrag) {
-          selectItem(null);
+          clearAllSelection();
         }
       };
 
@@ -330,34 +455,43 @@ export const BoardView: React.FC = () => {
       }
     }
 
-    // 2. Drag from Windows Explorer -> open Import & Trim pop-up (also saves to Library)
+    // 2. Drag from Windows Explorer — route videos to Import & Trim, images straight onto board!
     const files = Array.from(e.dataTransfer.files || []);
     if (files.length > 0) {
       const paths = files
         .map((f) => window.anilyzeAPI.getPathForFile(f))
         .filter(Boolean);
-      if (paths.length > 0) {
-        await probeAndEnqueueVideos(paths, {
+      const imagePaths = paths.filter((p) => isSupportedImagePath(p));
+      const videoPaths = paths.filter((p) => isSupportedVideoPath(p));
+
+      if (imagePaths.length > 0) {
+        addImageItemsFromPaths(imagePaths, worldPos.x, worldPos.y);
+      }
+      if (videoPaths.length > 0) {
+        await probeAndEnqueueVideos(videoPaths, {
           target: 'board',
-          worldX: worldPos.x,
-          worldY: worldPos.y,
+          worldX: worldPos.x + (imagePaths.length > 0 ? 48 : 0),
+          worldY: worldPos.y + (imagePaths.length > 0 ? 48 : 0),
         });
       }
     }
   };
 
-  const handleOpenCardContextMenu = (e: React.MouseEvent, item: BoardItem) => {
-    const menuWidth = 184;
-    const menuHeight = 160;
-    const x = Math.min(e.clientX, window.innerWidth - menuWidth - 8);
-    const y = Math.min(e.clientY, window.innerHeight - menuHeight - 8);
-    setContextMenu({
-      kind: 'card',
-      x: Math.max(8, x),
-      y: Math.max(8, y),
-      itemId: item.id,
-    });
-  };
+  const handleOpenCardContextMenu = useCallback(
+    (e: React.MouseEvent, item: BoardItem) => {
+      const menuWidth = 184;
+      const menuHeight = 160;
+      const x = Math.min(e.clientX, window.innerWidth - menuWidth - 8);
+      const y = Math.min(e.clientY, window.innerHeight - menuHeight - 8);
+      setContextMenu({
+        kind: 'card',
+        x: Math.max(8, x),
+        y: Math.max(8, y),
+        itemId: item.id,
+      });
+    },
+    []
+  );
 
   const handleOpenCanvasContextMenu = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -375,8 +509,28 @@ export const BoardView: React.FC = () => {
   const handleFitAll = () => {
     const rect = containerRef.current?.getBoundingClientRect();
     if (!rect) return;
+    preFocusRef.current = null;
     fitAllItems(rect.width, rect.height);
   };
+
+  const handleFocusCard = useCallback(
+    (item: BoardItem) => {
+      const rect = containerRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      // Toggle back to previous view if double-clicking the same already-focused card
+      if (preFocusRef.current && preFocusRef.current.itemId === item.id) {
+        setBoardCamera(preFocusRef.current.camera);
+        preFocusRef.current = null;
+        return;
+      }
+      preFocusRef.current = {
+        itemId: item.id,
+        camera: { ...useProjectStore.getState().boardCamera },
+      };
+      focusItemInViewport(item.id, rect.width, rect.height);
+    },
+    [setBoardCamera, focusItemInViewport]
+  );
 
   const dotSpacing = Math.max(12, 28 * boardCamera.zoom);
 
@@ -417,19 +571,56 @@ export const BoardView: React.FC = () => {
           : 'cursor-default'
       }`}
     >
+      {/* Unreal-Style Comment Group Boxes (behind cards, z-[5]) */}
+      <div className="absolute inset-0 z-[5] pointer-events-none">
+        {boardGroups.map((group) => (
+          <BoardGroupBox
+            key={group.id}
+            group={group}
+            camera={boardCamera}
+            isSelected={selectedGroupId === group.id}
+            autoFocusTitle={newlyCreatedGroupId === group.id}
+            onTitleBlur={() => {
+              if (newlyCreatedGroupId === group.id) {
+                setNewlyCreatedGroupId(null);
+              }
+            }}
+          />
+        ))}
+      </div>
+
       {/* Screen-space positioned VideoCards (isolated stacking context z-10) */}
       <div className="absolute inset-0 z-10 pointer-events-none">
-        {items.map((item) => (
-          <div key={item.id} className="pointer-events-auto">
-            <VideoCard
-              item={item}
-              camera={boardCamera}
-              isSelected={selectedItemIds.includes(item.id)}
-              isMissing={!!missingItemFiles[item.id]}
-              onOpenContextMenu={handleOpenCardContextMenu}
-            />
-          </div>
-        ))}
+        {items.map((item) => {
+          const sx = boardCamera.x + item.x * boardCamera.zoom;
+          const sy = boardCamera.y + item.y * boardCamera.zoom;
+          const sw = item.displayWidth * boardCamera.zoom;
+          const sh = item.displayHeight * boardCamera.zoom;
+          const margin = 240;
+          const isInViewport =
+            sx + sw >= -margin &&
+            sx <= viewportSize.width + margin &&
+            sy + sh >= -margin &&
+            sy <= viewportSize.height + margin;
+          const thumbnailPath =
+            (item.videoId ? thumbnailLookup.byId.get(item.videoId) : undefined) ??
+            thumbnailLookup.byPath.get(item.filePath.toLowerCase()) ??
+            null;
+          return (
+            <div key={item.id} className="pointer-events-auto">
+              <VideoCard
+                item={item}
+                camera={boardCamera}
+                isSelected={selectedItemIds.includes(item.id)}
+                isMissing={!!missingItemFiles[item.id]}
+                isInViewport={isInViewport}
+                thumbnailPath={thumbnailPath}
+                onOpenContextMenu={handleOpenCardContextMenu}
+                onFocusCard={handleFocusCard}
+              />
+            </div>
+          );
+        })}
       </div>
 
       {/* Board Multi-Select Marquee Box */}
@@ -445,7 +636,20 @@ export const BoardView: React.FC = () => {
         />
       )}
 
-      {/* Crisp High-DPI Infinite Canvas Drawing Layer (above cards, below HUD) */}
+      {/* Board Sticky Notes (z-[15], above cards, below draw layer) */}
+      <div className="absolute inset-0 z-[15] pointer-events-none">
+        {boardNotes.map((note) => (
+          <BoardNoteCard
+            key={note.id}
+            note={note}
+            camera={boardCamera}
+            isSelected={selectedNoteId === note.id}
+            autoFocus={newlyCreatedNoteId === note.id}
+          />
+        ))}
+      </div>
+
+      {/* Crisp High-DPI Infinite Canvas Drawing Layer (above cards & notes, below HUD) */}
       <BoardDrawLayer camera={boardCamera} spacePressed={spacePressed} />
 
       {/* Empty Board Hint */}
@@ -487,61 +691,69 @@ export const BoardView: React.FC = () => {
       )}
 
       {/* Right-Click Card Context Menu */}
-      {contextMenu?.kind === 'card' && (
-        <div
-          onPointerDown={(e) => e.stopPropagation()}
-          onContextMenu={(e) => e.preventDefault()}
-          style={{ left: `${contextMenu.x}px`, top: `${contextMenu.y}px` }}
-          className="fixed z-50 w-44 rounded-lg bg-studio-panel border border-studio-border shadow-2xl py-1 text-xs text-studio-text"
-        >
-          <button
-            onClick={() => {
-              openStudyForBoardItem(contextMenu.itemId);
-              setMode('study');
-              setContextMenu(null);
-            }}
-            className="w-full px-3 py-1.5 flex items-center gap-2 hover:bg-studio-accent hover:text-studio-bg transition-colors text-left"
+      {contextMenu?.kind === 'card' && (() => {
+        const targetItem = items.find((i) => i.id === contextMenu.itemId);
+        const isImg = targetItem?.mediaType === 'image';
+        return (
+          <div
+            onPointerDown={(e) => e.stopPropagation()}
+            onContextMenu={(e) => e.preventDefault()}
+            style={{ left: `${contextMenu.x}px`, top: `${contextMenu.y}px` }}
+            className="fixed z-50 w-44 rounded-lg bg-studio-panel border border-studio-border shadow-2xl py-1 text-xs text-studio-text"
           >
-            <Maximize2 className="w-3.5 h-3.5" />
-            <span className="font-medium">Study Mode</span>
-          </button>
+            {!isImg && (
+              <>
+                <button
+                  onClick={() => {
+                    openStudyForBoardItem(contextMenu.itemId);
+                    setMode('study');
+                    setContextMenu(null);
+                  }}
+                  className="w-full px-3 py-1.5 flex items-center gap-2 hover:bg-studio-accent hover:text-studio-bg transition-colors text-left"
+                >
+                  <Maximize2 className="w-3.5 h-3.5" />
+                  <span className="font-medium">Study Mode</span>
+                </button>
 
-          <button
-            onClick={() => {
-              setEditingBoardItemId(contextMenu.itemId);
-              setContextMenu(null);
-            }}
-            className="w-full px-3 py-1.5 flex items-center gap-2 hover:bg-studio-hover transition-colors text-left"
-          >
-            <Scissors className="w-3.5 h-3.5 text-studio-muted" />
-            <span>Edit Video...</span>
-          </button>
+                <button
+                  onClick={() => {
+                    setEditingBoardItemId(contextMenu.itemId);
+                    setContextMenu(null);
+                  }}
+                  className="w-full px-3 py-1.5 flex items-center gap-2 hover:bg-studio-hover transition-colors text-left"
+                >
+                  <Scissors className="w-3.5 h-3.5 text-studio-muted" />
+                  <span>Edit Video...</span>
+                </button>
+              </>
+            )}
 
-          <button
-            onClick={() => {
-              duplicateItem(contextMenu.itemId);
-              setContextMenu(null);
-            }}
-            className="w-full px-3 py-1.5 flex items-center gap-2 hover:bg-studio-hover transition-colors text-left"
-          >
-            <Copy className="w-3.5 h-3.5 text-studio-muted" />
-            <span>Duplicate</span>
-          </button>
+            <button
+              onClick={() => {
+                duplicateItem(contextMenu.itemId);
+                setContextMenu(null);
+              }}
+              className="w-full px-3 py-1.5 flex items-center gap-2 hover:bg-studio-hover transition-colors text-left"
+            >
+              <Copy className="w-3.5 h-3.5 text-studio-muted" />
+              <span>Duplicate</span>
+            </button>
 
-          <div className="my-1 border-t border-studio-border" />
+            <div className="my-1 border-t border-studio-border" />
 
-          <button
-            onClick={() => {
-              deleteItem(contextMenu.itemId);
-              setContextMenu(null);
-            }}
-            className="w-full px-3 py-1.5 flex items-center gap-2 text-red-400 hover:bg-red-500/20 hover:text-red-300 transition-colors text-left"
-          >
-            <Trash2 className="w-3.5 h-3.5" />
-            <span>Delete</span>
-          </button>
-        </div>
-      )}
+            <button
+              onClick={() => {
+                deleteItem(contextMenu.itemId);
+                setContextMenu(null);
+              }}
+              className="w-full px-3 py-1.5 flex items-center gap-2 text-red-400 hover:bg-red-500/20 hover:text-red-300 transition-colors text-left"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>Delete</span>
+            </button>
+          </div>
+        );
+      })()}
 
       {/* Right-Click Empty Canvas PureRef-Style Menu */}
       {contextMenu?.kind === 'canvas' && (
@@ -661,6 +873,38 @@ export const BoardView: React.FC = () => {
 
           <button
             onClick={() => {
+              const worldPos = screenToWorld(contextMenu.x, contextMenu.y);
+              const created = createGroupFromSelection(worldPos);
+              setNewlyCreatedGroupId(created.id);
+              setContextMenu(null);
+            }}
+            className="w-full px-3 py-1.5 flex items-center justify-between hover:bg-studio-hover transition-colors text-left"
+          >
+            <span className="flex items-center gap-2">
+              <Group className="w-3.5 h-3.5 text-studio-muted" />
+              <span>Group / Comment Box</span>
+            </span>
+            <span className="text-[10px] font-mono text-studio-dim">C</span>
+          </button>
+
+          <button
+            onClick={() => {
+              const worldPos = screenToWorld(contextMenu.x, contextMenu.y);
+              const note = createBoardNote(worldPos.x, worldPos.y);
+              setNewlyCreatedNoteId(note.id);
+              setContextMenu(null);
+            }}
+            className="w-full px-3 py-1.5 flex items-center justify-between hover:bg-studio-hover transition-colors text-left"
+          >
+            <span className="flex items-center gap-2">
+              <StickyNote className="w-3.5 h-3.5 text-studio-muted" />
+              <span>Add Sticky Note</span>
+            </span>
+            <span className="text-[10px] font-mono text-studio-dim">N</span>
+          </button>
+
+          <button
+            onClick={() => {
               setContextMenu(null);
               setSceneSettingsOpen(true);
             }}
@@ -715,7 +959,11 @@ export const BoardView: React.FC = () => {
             <Eraser className="w-3.5 h-3.5" />
           </button>
 
-          {(boardTool === 'draw' || boardTool === 'erase' || boardStrokes.length > 0) && (
+          {(boardTool === 'draw' ||
+            boardTool === 'erase' ||
+            boardStrokes.length > 0 ||
+            boardUndoStack.length > 0 ||
+            boardRedoStack.length > 0) && (
             <>
               <div className="w-px h-4 bg-studio-border mx-0.5" />
 
@@ -791,18 +1039,18 @@ export const BoardView: React.FC = () => {
               <div className="w-px h-4 bg-studio-border mx-0.5" />
 
               <button
-                onClick={undoBoardStroke}
-                disabled={boardStrokes.length === 0}
-                title="Undo Stroke (Ctrl+Z)"
+                onClick={undoBoard}
+                disabled={boardUndoStack.length === 0}
+                title="Undo (Ctrl+Z)"
                 className="p-1.5 rounded text-studio-muted hover:text-studio-text hover:bg-studio-elevated disabled:opacity-35 transition-colors"
               >
                 <Undo2 className="w-3.5 h-3.5" />
               </button>
 
               <button
-                onClick={redoBoardStroke}
-                disabled={redoBoardStrokes.length === 0}
-                title="Redo Stroke (Ctrl+Y)"
+                onClick={redoBoard}
+                disabled={boardRedoStack.length === 0}
+                title="Redo (Ctrl+Y)"
                 className="p-1.5 rounded text-studio-muted hover:text-studio-text hover:bg-studio-elevated disabled:opacity-35 transition-colors"
               >
                 <Redo2 className="w-3.5 h-3.5" />
