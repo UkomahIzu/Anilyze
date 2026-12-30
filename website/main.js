@@ -636,9 +636,44 @@ function initMobileDrawer() {
   });
 }
 
+// Floating Jump-to-Bottom / Back-to-Top Toggle Button
+function initScrollEdgeButton() {
+  const btn = document.querySelector('[data-scroll-edge-btn]');
+  if (!btn) return;
+
+  const updateState = () => {
+    const maxScroll = Math.max(
+      0,
+      document.documentElement.scrollHeight - window.innerHeight
+    );
+    const goTop = maxScroll > 0 && window.scrollY >= maxScroll / 2;
+    btn.classList.toggle('is-at-bottom', goTop);
+    const label = goTop ? 'Back to top' : 'Scroll to bottom';
+    btn.setAttribute('aria-label', label);
+    btn.setAttribute('title', label);
+  };
+
+  btn.addEventListener('click', () => {
+    const prefersReduced = window.matchMedia(
+      '(prefers-reduced-motion: reduce)'
+    ).matches;
+    const behavior = prefersReduced ? 'auto' : 'smooth';
+    const goTop = btn.classList.contains('is-at-bottom');
+    window.scrollTo({
+      top: goTop ? 0 : document.documentElement.scrollHeight,
+      behavior,
+    });
+  });
+
+  window.addEventListener('scroll', updateState, { passive: true });
+  window.addEventListener('resize', updateState, { passive: true });
+  updateState();
+}
+
 hydrateLatestRelease();
 initThemeToggle();
 initMobileDrawer();
+initScrollEdgeButton();
 initShowcaseTabs();
 initLightbox();
 initDonationButtons();

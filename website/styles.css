@@ -82,6 +82,7 @@
 html {
   scroll-behavior: smooth;
   background-color: var(--surface);
+  overflow-x: clip;
 }
 
 body {
@@ -91,7 +92,12 @@ body {
   font-family: var(--font-body);
   font-size: 15px;
   line-height: 1.6;
+  overflow-x: clip;
   -webkit-font-smoothing: antialiased;
+}
+
+img {
+  max-width: 100%;
 }
 
 ::selection {
@@ -116,10 +122,12 @@ button {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
+  overflow-x: clip;
 }
 
 .site-main {
   flex: 1;
+  min-width: 0;
 }
 
 .container {
@@ -899,6 +907,7 @@ summary:focus-visible {
 .section-block {
   padding-block: clamp(64px, 7vw, 88px);
   border-bottom: 1px solid var(--outline-variant);
+  overflow-x: clip;
 }
 
 .section-head {
@@ -1887,6 +1896,63 @@ summary:focus-visible {
   font-size: 13px;
   line-height: 1.55;
   color: var(--on-surface-muted);
+}
+
+/* Floating Jump to Top / Bottom Button */
+.scroll-edge-btn {
+  position: fixed;
+  right: 22px;
+  bottom: 22px;
+  z-index: 60;
+  width: 44px;
+  height: 44px;
+  border-radius: 9999px;
+  background-color: var(--menu-bg);
+  border: 1px solid var(--outline-variant);
+  color: var(--on-surface);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.32);
+  backdrop-filter: blur(10px);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: border-color var(--ease-state), background-color var(--ease-state),
+    color var(--ease-state), transform 180ms cubic-bezier(0.2, 0, 0, 1),
+    box-shadow var(--ease-state);
+}
+
+.scroll-edge-btn:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+  transform: translateY(-2px);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.4), 0 0 0 3px rgba(245, 158, 11, 0.14);
+}
+
+.scroll-edge-btn:active {
+  transform: translateY(0) scale(0.96);
+}
+
+.scroll-edge-icon {
+  width: 18px;
+  height: 18px;
+  transition: transform 240ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.scroll-edge-btn.is-at-bottom .scroll-edge-icon {
+  transform: rotate(180deg);
+}
+
+@media (max-width: 768px) {
+  .scroll-edge-btn {
+    right: 16px;
+    bottom: 16px;
+    width: 42px;
+    height: 42px;
+  }
+
+  .reveal-card-left,
+  .reveal-card-right {
+    animation-name: reveal-up;
+  }
 }
 
 /* ==========================================================================
