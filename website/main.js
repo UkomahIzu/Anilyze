@@ -88,8 +88,10 @@ async function hydrateLatestRelease() {
       (a) => typeof a.name === 'string' && a.name.toLowerCase().endsWith('.exe')
     );
 
-    const directUrl =
-      exeAsset?.browser_download_url || release.html_url || FALLBACK_RELEASE_URL;
+    const candidateUrl = exeAsset?.browser_download_url || release.html_url || '';
+    const directUrl = candidateUrl.startsWith(`https://github.com/${GITHUB_REPO}/`)
+      ? candidateUrl
+      : FALLBACK_RELEASE_URL;
 
     downloadButtons.forEach((el) => {
       el.setAttribute('href', directUrl);

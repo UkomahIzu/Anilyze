@@ -4,14 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="light dark" />
-    <script>
-      try {
-        var saved = localStorage.getItem('color-scheme');
-        if (saved === 'light' || saved === 'dark') {
-          document.querySelector('meta[name="color-scheme"]').content = saved;
-        }
-      } catch (e) {}
-    </script>
+    <script src="./theme-init.js"></script>
     <meta
       name="description"
       content="Anilyze is a free, offline-first Windows animation reference board and frame-by-frame motion study studio with motion curve tracking, video onion-skinning, side-by-side compare, and always-on-top overlay."
@@ -21,7 +14,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600&family=Geist:wght@400;500;600&family=Outfit:wght@400;500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600&family=Outfit:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
     <link rel="stylesheet" href="./styles.css" />
@@ -217,9 +210,6 @@
             </svg>
             <span>Download for Windows</span>
           </a>
-          <p class="mono-muted mobile-drawer-meta">
-            Free · Windows 10/11 · 100% Offline
-          </p>
         </div>
       </aside>
 
@@ -1116,6 +1106,14 @@
                 class="suggestion-form reveal-card-right"
                 novalidate
               >
+                <input
+                  type="text"
+                  name="_gotcha"
+                  tabindex="-1"
+                  autocomplete="off"
+                  class="sr-only"
+                  aria-hidden="true"
+                />
                 <div class="form-row">
                   <div class="form-field">
                     <label for="suggestion-title" class="form-label">

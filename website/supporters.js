@@ -32,10 +32,13 @@ function renderSupporterList(containerId, items, tierClass) {
             role: entry.role || '',
           };
 
-    const el = document.createElement(data.url ? 'a' : 'div');
+    const rawUrl = typeof data.url === 'string' ? data.url.trim() : '';
+    const safeUrl = /^https?:\/\//i.test(rawUrl) ? rawUrl : '';
+
+    const el = document.createElement(safeUrl ? 'a' : 'div');
     el.className = `supporter-pill ${tierClass}`;
-    if (data.url) {
-      el.href = data.url;
+    if (safeUrl) {
+      el.href = safeUrl;
       el.target = '_blank';
       el.rel = 'noopener noreferrer';
     }
