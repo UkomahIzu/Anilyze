@@ -42,3 +42,10 @@ Planned post-v1.0.0 animation study upgrades.
 - [ ] Allow pinning 3–6 key frames from the current clip into a compact side-by-side Pose Strip in Study Mode.
 - [ ] Show frame number & marker label under each pinned thumbnail so animators can compare anticipation, apex, and landing silhouettes at a glance without scrubbing back and forth.
 - [ ] Clicking any pinned pose jumps the playhead straight to that frame.
+
+---
+
+## 6. In-App Supporter Tier Badge (Optional Supporter Link)
+- [ ] Connect Paystack subscriptions via a lightweight backend (e.g., Supabase + Paystack webhook) so supporters can optionally link their email or supporter code inside Anilyze.
+- [ ] Display the supporter's metallic isometric cube badge (**Supporter**, **Bronze**, **Silver**, **Gold**, **Platinum**, **Titanium**, or **Diamond**) right inside the Anilyze desktop UI (e.g., in the top bar and Settings → About).
+- [ ] Cache the badge locally so Anilyze remains 100% offline-friendly and purely cosmetic (no paywalled features).

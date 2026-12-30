@@ -1291,6 +1291,10 @@ summary:focus-visible {
   gap: 14px;
 }
 
+.form-row-supporter {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
 .studio-select {
   position: relative;
 }
@@ -1354,6 +1358,15 @@ summary:focus-visible {
 .select-dot-red {
   background-color: #f87171;
   box-shadow: 0 0 8px rgba(248, 113, 113, 0.55);
+}
+
+.select-dot-purple {
+  background-color: #a78bfa;
+  box-shadow: 0 0 8px rgba(167, 139, 250, 0.6);
+}
+
+.select-dot-neutral {
+  background-color: var(--outline);
 }
 
 .select-chevron {
@@ -1896,6 +1909,43 @@ summary:focus-visible {
   font-size: 13px;
   line-height: 1.55;
   color: var(--on-surface-muted);
+}
+
+.tier-perks {
+  list-style: none;
+  margin-top: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--outline-variant);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-size: 13px;
+  line-height: 1.42;
+  color: var(--on-surface-muted);
+}
+
+.tier-perks li {
+  position: relative;
+  padding-left: 16px;
+}
+
+.tier-perks li::before {
+  content: '✓';
+  position: absolute;
+  left: 0;
+  top: 0;
+  color: var(--primary);
+  font-weight: 700;
+  font-size: 12px;
+}
+
+.tier-card-cyan .tier-perks li::before,
+.tier-card-titanium .tier-perks li::before {
+  color: var(--tertiary);
+}
+
+.tier-card-diamond .tier-perks li::before {
+  color: light-dark(#7c3aed, #c4b5fd);
 }
 
 /* Floating Jump to Top / Bottom Button */

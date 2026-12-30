@@ -842,9 +842,12 @@
                   </div>
                   <p class="tier-price">$5 <span>/ mo</span></p>
                   <p class="tier-desc">
-                    Helps keep Anilyze builds signed, tested, and freely
-                    downloadable for everyone.
+                    Back Anilyze and help keep it free and offline for every animator.
                   </p>
+                  <ul class="tier-perks">
+                    <li>Name listed on the Supporters Wall</li>
+                    <li>Shareable Supporter Badge PNG</li>
+                  </ul>
                 </div>
                 <a
                   href="https://paystack.shop/pay/anilyze-supporter-tier"
@@ -876,9 +879,13 @@
                   </div>
                   <p class="tier-price">$12 <span>/ mo</span></p>
                   <p class="tier-desc">
-                    Directly supports FFmpeg codec maintenance and smooth
-                    Windows GPU playback.
+                    Show your role on the wall while sustaining ongoing updates.
                   </p>
+                  <ul class="tier-perks">
+                    <li>Everything in Supporter</li>
+                    <li>Bronze tier placement on the wall</li>
+                    <li>Optional role or title next to your name</li>
+                  </ul>
                 </div>
                 <a
                   href="https://paystack.shop/pay/anilyze-bronze-tier"
@@ -910,9 +917,13 @@
                   </div>
                   <p class="tier-price text-cyan">$24 <span>/ mo</span></p>
                   <p class="tier-desc">
-                    Funds dedicated Grease Pencil, Motion Curve Tracker, and
-                    Onion-Skinning development.
+                    Link your portfolio and get priority on feature and bug suggestions.
                   </p>
+                  <ul class="tier-perks">
+                    <li>Everything in Bronze</li>
+                    <li>Clickable portfolio or social link</li>
+                    <li>Priority Suggestions in the feedback box</li>
+                  </ul>
                 </div>
                 <a
                   href="https://paystack.shop/pay/anilyze-silver-tier"
@@ -944,9 +955,13 @@
                   </div>
                   <p class="tier-price text-primary">$50 <span>/ mo</span></p>
                   <p class="tier-desc">
-                    For studios and lead animators backing core roadmap
-                    milestones and release polish.
+                    Be credited directly inside Anilyze in every new release.
                   </p>
+                  <ul class="tier-perks">
+                    <li>Everything in Silver</li>
+                    <li>Gold placement on the Supporters Wall</li>
+                    <li>Name inside Anilyze&apos;s About tab</li>
+                  </ul>
                 </div>
                 <a
                   href="https://paystack.shop/pay/anilyze-gold-tier"
@@ -981,9 +996,13 @@
                   </div>
                   <p class="tier-price">$100 <span>/ mo</span></p>
                   <p class="tier-desc">
-                    Accelerates major study tools like Velocity Graphs and
-                    Point-and-Track Region Isolation.
+                    Studio Patron recognition across the website, app, and release notes.
                   </p>
+                  <ul class="tier-perks">
+                    <li>Everything in Gold</li>
+                    <li>Platinum Patron spotlight with link</li>
+                    <li>Credited in every version&apos;s release notes</li>
+                  </ul>
                 </div>
                 <a
                   href="https://paystack.shop/pay/anilyze-platinum-tier"
@@ -1015,9 +1034,13 @@
                   </div>
                   <p class="tier-price text-cyan">$250 <span>/ mo</span></p>
                   <p class="tier-desc">
-                    Funds long-term R&amp;D including Video-to-3D Pose Model
-                    analysis and cross-platform builds.
+                    Feature your studio logo and shape studio workflow priorities.
                   </p>
+                  <ul class="tier-perks">
+                    <li>Everything in Platinum</li>
+                    <li>Studio logo featured on the Supporters page</li>
+                    <li>High-priority studio workflow input</li>
+                  </ul>
                 </div>
                 <a
                   href="https://paystack.shop/pay/anilyze-titanium-tier"
@@ -1049,9 +1072,13 @@
                   </div>
                   <p class="tier-price text-diamond">$500 <span>/ mo</span></p>
                   <p class="tier-desc">
-                    Top-tier patronage featured prominently on the Supporters
-                    Wall, sustaining full-time development.
+                    Top-of-page Founding Partner spotlight sustaining full-time work.
                   </p>
+                  <ul class="tier-perks">
+                    <li>Everything in Titanium</li>
+                    <li>Prominent studio logo on site &amp; in-app About</li>
+                    <li>Top-priority roadmap input on major releases</li>
+                  </ul>
                 </div>
                 <a
                   href="https://paystack.shop/pay/anilyze-diamond-tier"
@@ -1249,6 +1276,112 @@
                     placeholder="Describe how you'd use this while studying animation..."
                     class="form-input form-textarea"
                   ></textarea>
+                </div>
+
+                <div class="form-row form-row-supporter">
+                  <div class="form-field">
+                    <span id="suggestion-tier-label" class="form-label">
+                      Supporter Tier <span class="mono-muted">(optional · Silver+ priority)</span>
+                    </span>
+                    <input
+                      type="hidden"
+                      id="suggestion-tier"
+                      name="supporter_tier"
+                      value="None (Free User)"
+                    />
+                    <div class="studio-select" data-studio-select>
+                      <button
+                        type="button"
+                        class="studio-select-trigger"
+                        aria-haspopup="listbox"
+                        aria-expanded="false"
+                        aria-labelledby="suggestion-tier-label suggestion-tier-value"
+                        data-select-trigger
+                      >
+                        <span class="studio-select-left">
+                          <span class="select-dot select-dot-neutral" data-select-dot aria-hidden="true"></span>
+                          <span id="suggestion-tier-value" data-select-label>None (Free User)</span>
+                        </span>
+                        <svg
+                          class="select-chevron"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="2.2"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                          aria-hidden="true"
+                        >
+                          <polyline points="6 9 12 15 18 9" />
+                        </svg>
+                      </button>
+
+                      <ul
+                        class="studio-select-menu"
+                        role="listbox"
+                        aria-labelledby="suggestion-tier-label"
+                        hidden
+                        data-select-menu
+                      >
+                        <li role="option" aria-selected="true" class="studio-select-option is-selected" data-value="None (Free User)" data-tone="neutral" tabindex="-1">
+                          <span class="studio-select-left">
+                            <span class="select-dot select-dot-neutral" aria-hidden="true"></span>
+                            <span>None (Free User)</span>
+                          </span>
+                          <span class="select-check" aria-hidden="true">✓</span>
+                        </li>
+                        <li role="option" aria-selected="false" class="studio-select-option" data-value="Silver ($24/mo)" data-tone="cyan" tabindex="-1">
+                          <span class="studio-select-left">
+                            <span class="select-dot select-dot-cyan" aria-hidden="true"></span>
+                            <span>Silver ($24/mo)</span>
+                          </span>
+                          <span class="select-check" aria-hidden="true">✓</span>
+                        </li>
+                        <li role="option" aria-selected="false" class="studio-select-option" data-value="Gold ($50/mo)" data-tone="amber" tabindex="-1">
+                          <span class="studio-select-left">
+                            <span class="select-dot select-dot-amber" aria-hidden="true"></span>
+                            <span>Gold ($50/mo)</span>
+                          </span>
+                          <span class="select-check" aria-hidden="true">✓</span>
+                        </li>
+                        <li role="option" aria-selected="false" class="studio-select-option" data-value="Platinum ($100/mo)" data-tone="neutral" tabindex="-1">
+                          <span class="studio-select-left">
+                            <span class="select-dot select-dot-neutral" aria-hidden="true"></span>
+                            <span>Platinum ($100/mo)</span>
+                          </span>
+                          <span class="select-check" aria-hidden="true">✓</span>
+                        </li>
+                        <li role="option" aria-selected="false" class="studio-select-option" data-value="Titanium ($250/mo)" data-tone="cyan" tabindex="-1">
+                          <span class="studio-select-left">
+                            <span class="select-dot select-dot-cyan" aria-hidden="true"></span>
+                            <span>Titanium ($250/mo)</span>
+                          </span>
+                          <span class="select-check" aria-hidden="true">✓</span>
+                        </li>
+                        <li role="option" aria-selected="false" class="studio-select-option" data-value="Diamond ($500/mo)" data-tone="purple" tabindex="-1">
+                          <span class="studio-select-left">
+                            <span class="select-dot select-dot-purple" aria-hidden="true"></span>
+                            <span>Diamond ($500/mo)</span>
+                          </span>
+                          <span class="select-check" aria-hidden="true">✓</span>
+                        </li>
+                      </ul>
+                    </div>
+                  </div>
+
+                  <div class="form-field">
+                    <label for="suggestion-email" class="form-label">
+                      Supporter Email <span class="mono-muted">(for verification)</span>
+                    </label>
+                    <input
+                      id="suggestion-email"
+                      name="supporter_email"
+                      type="email"
+                      maxlength="120"
+                      placeholder="Paystack email (Silver+)"
+                      class="form-input"
+                    />
+                  </div>
                 </div>
 
                 <div class="form-footer">

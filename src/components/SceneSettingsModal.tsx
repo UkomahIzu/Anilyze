@@ -25,6 +25,7 @@ import {
   type ThemePreset,
 } from '@/store/uiStore';
 import { APP_THEMES } from '@/utils/themes';
+import { IN_APP_SUPPORTERS } from '@/data/inAppSupporters';
 
 type SettingsTab =
   | 'appearance'
@@ -932,6 +933,58 @@ export const SceneSettingsModal: React.FC = () => {
                       )}
                     </div>
                   )}
+                </div>
+
+                {/* Community Supporters (Gold, Platinum, Titanium, Diamond) */}
+                <div className="space-y-1.5">
+                  <div className="text-[10px] font-semibold uppercase tracking-wider text-studio-dim">
+                    Community Supporters
+                  </div>
+                  <div className="p-3.5 rounded-lg border border-studio-border bg-studio-bg space-y-2.5 text-[11px]">
+                    {IN_APP_SUPPORTERS.diamond.length +
+                      IN_APP_SUPPORTERS.titanium.length +
+                      IN_APP_SUPPORTERS.platinum.length +
+                      IN_APP_SUPPORTERS.gold.length ===
+                    0 ? (
+                      <p className="text-studio-muted leading-relaxed">
+                        Gold, Platinum, Titanium, and Diamond supporters are
+                        credited right here in every new Anilyze release. Thank
+                        you to everyone helping keep Anilyze free and offline!
+                      </p>
+                    ) : (
+                      <div className="space-y-2">
+                        {(
+                          [
+                            ['Diamond Founding Partners', IN_APP_SUPPORTERS.diamond, 'text-violet-300'],
+                            ['Titanium Studio Partners', IN_APP_SUPPORTERS.titanium, 'text-sky-300'],
+                            ['Platinum Patrons', IN_APP_SUPPORTERS.platinum, 'text-slate-200'],
+                            ['Gold Supporters', IN_APP_SUPPORTERS.gold, 'text-studio-accent'],
+                          ] as const
+                        )
+                          .filter(([, list]) => list.length > 0)
+                          .map(([label, list, colorClass]) => (
+                            <div key={label} className="space-y-1">
+                              <div className={`text-[10px] font-semibold ${colorClass}`}>
+                                {label}
+                              </div>
+                              <div className="flex flex-wrap gap-1.5">
+                                {list.map((s) => (
+                                  <span
+                                    key={s.name}
+                                    className="px-2 py-0.5 rounded bg-studio-panel border border-studio-border text-studio-text text-[11px]"
+                                  >
+                                    {s.name}
+                                    {s.role ? (
+                                      <span className="text-studio-dim ml-1">· {s.role}</span>
+                                    ) : null}
+                                  </span>
+                                ))}
+                              </div>
+                            </div>
+                          ))}
+                      </div>
+                    )}
+                  </div>
                 </div>
 
                 {/* Open-Source Licenses & Credits */}

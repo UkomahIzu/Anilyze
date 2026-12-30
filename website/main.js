@@ -471,9 +471,17 @@ function initSuggestionForm() {
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const data = new FormData(form);
+    const honeypot = String(data.get('_gotcha') || '').trim();
+    if (honeypot) return;
+
     const title = String(data.get('title') || '').trim();
     const category = String(data.get('category') || 'Study Mode').trim();
     const details = String(data.get('details') || '').trim();
+    const supporterTier = String(
+      data.get('supporter_tier') || 'None (Free User)'
+    ).trim();
+    const supporterEmail = String(data.get('supporter_email') || '').trim();
+    const isPriority = supporterTier !== 'None (Free User)';
     if (!title) {
       titleInput?.classList.add('is-invalid');
       titleInput?.setAttribute('aria-invalid', 'true');
@@ -491,6 +499,9 @@ function initSuggestionForm() {
         statusEl.textContent = 'Sending suggestion...';
       }
       try {
+        const subjectPrefix = isPriority
+          ? `[PRIORITY: ${supporterTier} | ${category}]`
+          : `[Anilyze Suggestion | ${category}]`;
         const res = await fetch(SUGGESTIONS_ENDPOINT, {
           method: 'POST',
           headers: {
@@ -498,17 +509,39 @@ function initSuggestionForm() {
             'Content-Type': 'application/json',
           },
           body: JSON.stringify({
-            subject: `[Anilyze Suggestion | ${category}] ${title}`,
+            subject: `${subjectPrefix} ${title}`,
             category,
             title,
             details,
+            supporter_tier: supporterTier,
+            supporter_email: supporterEmail || 'Not provided',
           }),
         });
         if (!res.ok) throw new Error('Request failed');
         form.reset();
+        // Reset custom studio dropdown UI to default first option
+        form.querySelectorAll('[data-studio-select]').forEach((root) => {
+          const first = root.querySelector('.studio-select-option');
+          if (!first) return;
+          const val = first.getAttribute('data-value') || '';
+          const tone = first.getAttribute('data-tone') || 'amber';
+          root.querySelectorAll('.studio-select-option').forEach((o) => {
+            const active = o === first;
+            o.classList.toggle('is-selected', active);
+            o.setAttribute('aria-selected', String(active));
+          });
+          const lbl = root.querySelector('[data-select-label]');
+          const dot = root.querySelector('[data-select-dot]');
+          const hidden = root.parentElement?.querySelector('input[type="hidden"]');
+          if (lbl) lbl.textContent = val;
+          if (dot) dot.className = `select-dot select-dot-${tone}`;
+          if (hidden) hidden.value = val;
+        });
         if (statusEl) {
           statusEl.className = 'form-status mono-muted is-success';
-          statusEl.textContent = 'Thanks! Your suggestion has been sent.';
+          statusEl.textContent = isPriority
+            ? `Thanks! Your priority ${supporterTier} suggestion has been sent.`
+            : 'Thanks! Your suggestion has been sent.';
         }
       } catch {
         if (statusEl) {
