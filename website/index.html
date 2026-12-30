@@ -1,0 +1,989 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
+    <meta
+      name="description"
+      content="Anilyze is a free, offline-first Windows animation reference board and frame-by-frame motion study studio with motion curve tracking, video onion-skinning, side-by-side compare, and always-on-top overlay."
+    />
+    <title>Anilyze | Animation Reference Board &amp; Motion Study Studio</title>
+    <link rel="icon" type="image/png" href="./assets/anilyze-logo.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600&family=Geist:wght@400;500;600&family=Outfit:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <!-- Top Scroll Progress Indicator (Amber -> Electric Cyan) -->
+    <div class="scroll-progress" aria-hidden="true"></div>
+
+    <div class="page-shell">
+      <!-- Top Navigation -->
+      <header class="site-header">
+        <div class="container header-inner">
+          <a href="#" class="brand-link" aria-label="Anilyze Home">
+            <img
+              src="./assets/anilyze-logo.png"
+              alt=""
+              width="30"
+              height="30"
+              class="brand-logo"
+            />
+            <span class="brand-name">Anilyze</span>
+          </a>
+
+          <nav class="primary-nav" aria-label="Primary">
+            <a href="#features">Features</a>
+            <a href="#roadmap">Roadmap</a>
+            <a href="#donate">Donate</a>
+            <a href="#suggestions">Suggestions</a>
+          </nav>
+
+          <div class="header-actions">
+            <a
+              href="https://github.com/Animura7274/Anilyze_Animation-study-app/releases/download/v1.0.0/Anilyze-Setup-1.0.0.exe"
+              download
+              class="btn btn-primary btn-sm"
+              data-download-btn
+            >
+              <svg
+                class="icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="7 10 12 15 17 10" />
+                <line x1="12" y1="15" x2="12" y2="3" />
+              </svg>
+              <span>Download for Windows</span>
+            </a>
+          </div>
+        </div>
+      </header>
+
+      <main class="site-main">
+        <!-- Centered Hero + Real Widescreen App Showcase -->
+        <section class="hero-section">
+          <div class="hero-backdrop" aria-hidden="true">
+            <div class="hero-grid-pattern"></div>
+            <div class="hero-glow hero-glow-amber"></div>
+            <div class="hero-glow hero-glow-cyan"></div>
+          </div>
+          <div class="container hero-inner">
+            <div class="hero-copy">
+              <div class="version-pill hero-enter hero-enter-1" role="status">
+                <span class="pill-dot" aria-hidden="true"></span>
+                <span data-release-badge>v1.0.0 · Windows Desktop</span>
+              </div>
+
+              <h1 class="hero-title" data-split-letters="hero">
+                Infinite reference board meets
+                <span class="title-gradient">frame-by-frame study.</span>
+              </h1>
+
+              <p class="hero-subtitle hero-enter hero-enter-3">
+                Anilyze is a free, offline-first Windows studio built for 2D and
+                3D animators. Organize video references on an infinite canvas,
+                track motion curves frame by frame, compare shots side by side,
+                and pin overlays above any app.
+              </p>
+
+              <div class="hero-cta-row hero-enter hero-enter-4">
+                <a
+                  href="https://github.com/Animura7274/Anilyze_Animation-study-app/releases/download/v1.0.0/Anilyze-Setup-1.0.0.exe"
+                  download
+                  class="btn btn-primary btn-lg"
+                  data-download-btn
+                >
+                  <svg
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2.2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                    <polyline points="7 10 12 15 17 10" />
+                    <line x1="12" y1="15" x2="12" y2="3" />
+                  </svg>
+                  <span data-download-label>Download for Windows (v1.0.0)</span>
+                </a>
+
+                <a href="#features" class="btn btn-secondary btn-lg">
+                  <svg
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <circle cx="12" cy="12" r="10" />
+                    <polygon points="10 8 16 12 10 16 10 8" fill="currentColor" />
+                  </svg>
+                  <span>Explore Features</span>
+                </a>
+              </div>
+
+              <p class="hero-meta" data-release-meta>
+                Free · Windows 10/11 (x64) · 116 MB · 100% Offline
+              </p>
+
+              <details class="smartscreen-note">
+                <summary>First-time Windows installer tip</summary>
+                <p>
+                  Because Anilyze is an independent release without a paid code
+                  signing certificate yet, Windows SmartScreen may show a prompt
+                  the first time you run the installer. Click
+                  <strong>More info</strong> → <strong>Run anyway</strong> to
+                  install.
+                </p>
+              </details>
+            </div>
+
+            <!-- Real Screenshot Widescreen Showcase with Live View Switcher -->
+            <div class="app-showcase reveal-hero-stage" aria-label="Anilyze real app screenshots">
+              <div class="showcase-titlebar">
+                <div class="showcase-tabs" role="tablist" aria-label="App views">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected="true"
+                    class="showcase-tab is-active"
+                    data-showcase-tab="tracker"
+                  >
+                    Curve Tracker
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected="false"
+                    class="showcase-tab"
+                    data-showcase-tab="board"
+                  >
+                    Reference Board
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected="false"
+                    class="showcase-tab"
+                    data-showcase-tab="compare"
+                  >
+                    Side-by-Side Compare
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected="false"
+                    class="showcase-tab"
+                    data-showcase-tab="portrait"
+                  >
+                    Portrait Study
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected="false"
+                    class="showcase-tab"
+                    data-showcase-tab="settings"
+                  >
+                    Themes &amp; Settings
+                  </button>
+                </div>
+
+                <span class="mono-muted showcase-zoom-hint">
+                  Click screenshot to enlarge
+                </span>
+              </div>
+
+              <button
+                type="button"
+                class="showcase-image-btn"
+                data-lightbox-trigger
+                data-lightbox-src="./assets/screenshots/motion-tracker.jpg"
+                data-lightbox-caption="Joint & Motion Curve Tracker in Study Mode. Click frame by frame to plot spacing and motion arcs directly over your footage."
+                aria-label="Enlarge screenshot"
+              >
+                <img
+                  src="./assets/screenshots/motion-tracker.jpg"
+                  alt="Anilyze Study Mode showing the Joint and Motion Curve Tracker plotting a smooth golden motion arc across an animated character"
+                  class="showcase-img"
+                  data-showcase-img
+                  fetchpriority="high"
+                />
+              </button>
+
+              <div class="showcase-caption-bar">
+                <span class="tag-amber" data-showcase-badge>Motion Curve Tracker</span>
+                <p class="showcase-caption-text" data-showcase-caption>
+                  Click a joint, head, or hand frame by frame. Anilyze steps
+                  forward automatically and plots spacing dots and motion arcs
+                  right over your video.
+                </p>
+              </div>
+            </div>
+
+            <p class="media-disclaimer">
+              Reference footage shown in screenshots is from
+              <strong>Zenless Zone Zero</strong> by <strong>HoYoverse</strong>,
+              used for animation study demonstration.
+            </p>
+
+            <!-- Studio Highlights Strip -->
+            <div class="highlights-strip">
+              <div class="highlight-item reveal-card-up stagger-1">
+                <span class="highlight-value text-primary">1s · 2s · 3s</span>
+                <span class="highlight-label">Stepped Cadence Playback</span>
+              </div>
+              <div class="highlight-item reveal-card-up stagger-2">
+                <span class="highlight-value text-cyan">Red / Cyan</span>
+                <span class="highlight-label">Live Video Onion-Skinning</span>
+              </div>
+              <div class="highlight-item reveal-card-up stagger-3">
+                <span class="highlight-value text-primary">Always-on-Top</span>
+                <span class="highlight-label">Opacity &amp; Click-Through Overlay</span>
+              </div>
+              <div class="highlight-item reveal-card-up stagger-4">
+                <span class="highlight-value text-cyan">0 KB Sent</span>
+                <span class="highlight-label">100% Local .animstudy Files</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Deep-Dive Bento Feature Showcase with Real Screenshots -->
+        <section id="features" class="section-block">
+          <div class="container">
+            <div class="section-head">
+              <span class="eyebrow" data-split-letters>Built for Animators</span>
+              <h2 class="section-title" data-split-letters>
+                Built for blocking, timing, and shot breakdown.
+              </h2>
+              <p class="section-subtitle reveal-text stagger-3">
+                Track subtle arcs, organize dozens of trimmed clips on one
+                canvas, and study shots frame by frame without an internet
+                connection.
+              </p>
+            </div>
+
+            <div class="bento-grid">
+              <!-- Feature 1: Joint & Motion Curve Tracker (7 cols) -->
+              <article id="motion-tracker" class="bento-card bento-card-amber bento-span-7 reveal-card-left">
+                <div class="bento-top">
+                  <div class="bento-header">
+                    <h3 class="card-title" data-split-letters>Joint &amp; Motion Curve Tracker</h3>
+                  </div>
+                  <p class="card-body reveal-text stagger-2">
+                    Check spacing, ease-in/ease-out, and natural arcs in
+                    seconds. Click a joint, nose, wrist, or center of mass and
+                    Anilyze steps forward by your chosen cadence (1s, 2s, or 3s),
+                    connecting each frame into an editable motion curve. Add
+                    multiple color-coded tracks on the same shot to compare
+                    overlapping action.
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  class="feature-shot-btn"
+                  data-lightbox-trigger
+                  data-lightbox-src="./assets/screenshots/motion-tracker.jpg"
+                  data-lightbox-caption="Motion Curve Tracker plotting frame-by-frame spacing dots and a smooth arc directly on the Study Mode viewport."
+                >
+                  <img
+                    src="./assets/screenshots/motion-tracker.jpg"
+                    alt="Anilyze Motion Curve Tracker plotting a smooth golden motion arc with spacing dots on an animated character"
+                    class="feature-shot"
+                    loading="lazy"
+                  />
+                </button>
+
+                <div class="chip-grid-3">
+                  <div class="mini-chip">
+                    <span class="chip-title mono-amber">Auto-Advance</span>
+                    <span class="chip-sub">Click &amp; step automatically</span>
+                  </div>
+                  <div class="mini-chip">
+                    <span class="chip-title">Multi-Track</span>
+                    <span class="chip-sub">Track head, hips &amp; hands</span>
+                  </div>
+                  <div class="mini-chip">
+                    <span class="chip-title">Spacing Dots</span>
+                    <span class="chip-sub">See ease-in &amp; arcs instantly</span>
+                  </div>
+                </div>
+              </article>
+
+              <!-- Feature 2: Infinite Reference Board & Group Boxes (5 cols) -->
+              <article class="bento-card bento-card-cyan bento-span-5 reveal-card-right">
+                <div class="bento-top">
+                  <div class="bento-header">
+                    <h3 class="card-title" data-split-letters>Infinite Board &amp; Group Boxes</h3>
+                  </div>
+                  <p class="card-body reveal-text stagger-2">
+                    Drop videos and still images onto an unbounded dot-grid
+                    canvas. Highlight clips and press <code class="inline-code">C</code>
+                    to wrap them in color-coded Group Boxes that move together,
+                    drop sticky notes (<code class="inline-code">N</code>), trim
+                    clips into nested sub-videos in the Library, scrub live on
+                    any card, and press <code class="inline-code">F</code> to
+                    snap right to your selection.
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  class="feature-shot-btn"
+                  data-lightbox-trigger
+                  data-lightbox-src="./assets/screenshots/board-view.jpg"
+                  data-lightbox-caption="Infinite Reference Board with color-coded Group Boxes, 34 clips, nested trimmed cuts in the Library Sidebar, and infinite canvas drawing."
+                >
+                  <img
+                    src="./assets/screenshots/board-view.jpg"
+                    alt="Anilyze Infinite Reference Board with color-coded Group Boxes and nested trimmed clips in the Library Sidebar"
+                    class="feature-shot"
+                    loading="lazy"
+                  />
+                </button>
+
+                <div class="chip-grid-2">
+                  <div class="mini-chip">
+                    <span class="chip-title">Non-Destructive Trim</span>
+                    <span class="chip-sub">Cut clips &amp; nest sub-videos</span>
+                  </div>
+                  <div class="mini-chip">
+                    <span class="chip-title">Full Board Undo</span>
+                    <span class="chip-sub">Ctrl+Z/Y, Copy, Paste, Frame</span>
+                  </div>
+                </div>
+              </article>
+
+              <!-- Feature 3: Side-by-Side Synced Compare (6 cols) -->
+              <article id="study-mode" class="bento-card bento-card-cyan bento-span-6 reveal-card-left">
+                <div class="bento-top">
+                  <div class="bento-header">
+                    <h3 class="card-title" data-split-letters>Side-by-Side Synced Compare</h3>
+                  </div>
+                  <p class="card-body reveal-text stagger-2">
+                    Compare your animation playblast directly next to your
+                    reference clip, locked frame-for-frame to the master
+                    timeline. Drag any video straight from the Library Sidebar
+                    or Windows Explorer onto the Compare pane, and nudge timing
+                    with <code class="inline-code">-1f</code> /
+                    <code class="inline-code">+1f</code> offset controls to line
+                    up exact key poses.
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  class="feature-shot-btn"
+                  data-lightbox-trigger
+                  data-lightbox-src="./assets/screenshots/compare-landscape.jpg"
+                  data-lightbox-caption="Side-by-Side Synced Comparison in Landscape Study Mode with frame offset controls and full drawing toolbar."
+                >
+                  <img
+                    src="./assets/screenshots/compare-landscape.jpg"
+                    alt="Anilyze Side-by-Side Compare mode syncing two animation clips frame-for-frame in Landscape Study Mode"
+                    class="feature-shot"
+                    loading="lazy"
+                  />
+                </button>
+              </article>
+
+              <!-- Feature 4: Dedicated Portrait Study Layout (6 cols) -->
+              <article class="bento-card bento-card-amber bento-span-6 reveal-card-right">
+                <div class="bento-top">
+                  <div class="bento-header">
+                    <h3 class="card-title" data-split-letters>Portrait &amp; Landscape Study Modes</h3>
+                  </div>
+                  <p class="card-body reveal-text stagger-2">
+                    Studying vertical animation reels or Shorts? Anilyze
+                    switches to a full-height Portrait layout with Play and
+                    frame-step buttons right under the video and a resizable
+                    side panel for your timeline, markers, and tools, even when
+                    Side-by-Side Compare is open.
+                  </p>
+                </div>
+
+                <div class="dual-shot-row">
+                  <button
+                    type="button"
+                    class="feature-shot-btn"
+                    data-lightbox-trigger
+                    data-lightbox-src="./assets/screenshots/portrait-study.jpg"
+                    data-lightbox-caption="Portrait Study Mode: full-height vertical video with bottom playback bar and resizable right-hand timeline panel."
+                  >
+                    <img
+                      src="./assets/screenshots/portrait-study.jpg"
+                      alt="Anilyze Portrait Study Mode with full-height vertical video and bottom playback controls"
+                      class="feature-shot"
+                      loading="lazy"
+                    />
+                  </button>
+                  <button
+                    type="button"
+                    class="feature-shot-btn"
+                    data-lightbox-trigger
+                    data-lightbox-src="./assets/screenshots/compare-portrait.jpg"
+                    data-lightbox-caption="Portrait Study Mode with Side-by-Side Compare active to scrub two vertical clips frame-for-frame."
+                  >
+                    <img
+                      src="./assets/screenshots/compare-portrait.jpg"
+                      alt="Anilyze Portrait Study Mode comparing two vertical clips side-by-side"
+                      class="feature-shot"
+                      loading="lazy"
+                    />
+                  </button>
+                </div>
+              </article>
+
+              <!-- Feature 5: Complete Frame-by-Frame Study Toolkit (7 cols) -->
+              <article class="bento-card bento-card-cyan bento-span-7 reveal-card-left">
+                <div class="bento-top">
+                  <div class="bento-header">
+                    <h3 class="card-title" data-split-letters>
+                      Grease Pencil, Video Onion-Skinning &amp; Timing Tools
+                    </h3>
+                  </div>
+                  <p class="card-body reveal-text stagger-2">
+                    Every breakdown tool built right into the viewport: sketch
+                    frame-locked or persistent draw-overs with pen pressure,
+                    shape editable Bézier Motion Arcs, toggle real
+                    <strong>Video Onion-Skinning</strong> with optional Red/Cyan
+                    ghost tinting, tag <strong>Key</strong>,
+                    <strong>Extreme</strong>, <strong>Breakdown</strong>, and
+                    <strong>Hold</strong> markers with pose notes on a zoomable
+                    timeline, and build a cached
+                    <strong>Smooth Reverse Proxy</strong> for silky backward
+                    playback.
+                  </p>
+                </div>
+
+                <div class="chip-grid-4">
+                  <div class="mini-chip">
+                    <span class="chip-title text-cyan">Video Onion Skin</span>
+                    <span class="chip-sub">Prev &amp; next ghost frames</span>
+                  </div>
+                  <div class="mini-chip">
+                    <span class="chip-title mono-amber">4 Marker Types</span>
+                    <span class="chip-sub">Key, Extreme, Brk, Hold</span>
+                  </div>
+                  <div class="mini-chip">
+                    <span class="chip-title">Visual Aids</span>
+                    <span class="chip-sub">Flip H/V, Grid, Silhouette</span>
+                  </div>
+                  <div class="mini-chip">
+                    <span class="chip-title">Saved Crops</span>
+                    <span class="chip-sub">Bookmark zooms &amp; pans</span>
+                  </div>
+                </div>
+              </article>
+
+              <!-- Feature 6: Themes, Overlay, Notes & 100% Offline (5 cols) -->
+              <article class="bento-card bento-card-amber bento-span-5 reveal-card-right">
+                <div class="bento-top">
+                  <div class="bento-header">
+                    <h3 class="card-title" data-split-letters>
+                      Themes, Overlay, Voice Notes &amp; Offline Files
+                    </h3>
+                  </div>
+                  <p class="card-body reveal-text stagger-2">
+                    Switch between 4 studio themes (Dark Studio, Obsidian, Cool
+                    Slate, Midnight Ink) or custom colors, rebind hotkeys,
+                    record written &amp; spoken audio notes per clip, and pin
+                    Anilyze in <strong>Always-on-Top Overlay Mode</strong> with
+                    adjustable opacity and click-through. Everything saves into
+                    one portable <code class="inline-code">.animstudy</code>
+                    file.
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  class="feature-shot-btn"
+                  data-lightbox-trigger
+                  data-lightbox-src="./assets/screenshots/settings-themes.jpg"
+                  data-lightbox-caption="Anilyze Settings with 4 built-in themes, custom color pickers, cache controls, overlay options, and rebindable hotkeys."
+                >
+                  <img
+                    src="./assets/screenshots/settings-themes.jpg"
+                    alt="Anilyze Settings window showing Dark Studio, Obsidian, Cool Slate, and Midnight Ink themes and custom color pickers"
+                    class="feature-shot"
+                    loading="lazy"
+                  />
+                </button>
+              </article>
+            </div>
+            <p class="media-disclaimer media-disclaimer-section">
+              All reference clips shown in app screenshots are from
+              <strong>Zenless Zone Zero</strong> © <strong>HoYoverse</strong>,
+              shown purely as example study footage.
+            </p>
+          </div>
+        </section>
+
+        <!-- Coming in Future Versions (Roadmap) -->
+        <section id="roadmap" class="section-block roadmap-section">
+          <div class="container">
+            <div class="section-head">
+              <span class="eyebrow text-cyan" data-split-letters>Coming Next</span>
+              <h2 class="section-title" data-split-letters>
+                What’s coming in future versions of Anilyze.
+              </h2>
+              <p class="section-subtitle reveal-text stagger-3">
+                A look at the tools planned for upcoming releases.
+              </p>
+            </div>
+
+            <div class="roadmap-grid">
+              <article class="roadmap-card roadmap-card-featured reveal-card-up stagger-1">
+                <div class="roadmap-card-head">
+                  <span class="roadmap-status status-cyan">In Research</span>
+                  <span class="mono-muted">v1.x</span>
+                </div>
+                <h3 class="roadmap-title">
+                  Video to 3D Pose Model &amp; Bone-Curve Analyzer
+                </h3>
+                <p class="roadmap-desc">
+                  Extract a 3D mannequin directly from reference footage, orbit
+                  around the pose in 3D, and inspect X/Y/Z bone curves and 3D
+                  motion trails locally on your machine.
+                </p>
+              </article>
+
+              <article class="roadmap-card reveal-card-up stagger-2">
+                <div class="roadmap-card-head">
+                  <span class="roadmap-status status-amber">Planned</span>
+                  <span class="mono-muted">v1.x</span>
+                </div>
+                <h3 class="roadmap-title">
+                  Point-and-Track Region Isolation
+                </h3>
+                <p class="roadmap-desc">
+                  Click a character’s lips, eyes, or hand to track and lock a
+                  stabilized zoomed view onto it, removing head or body motion
+                  so you can study lip-sync and facial acting clearly.
+                </p>
+              </article>
+
+              <article class="roadmap-card reveal-card-up stagger-3">
+                <div class="roadmap-card-head">
+                  <span class="roadmap-status status-amber">Planned</span>
+                  <span class="mono-muted">v1.1</span>
+                </div>
+                <h3 class="roadmap-title">
+                  Live Spacing &amp; Velocity Graph
+                </h3>
+                <p class="roadmap-desc">
+                  Automatically plots frame-to-frame speed curves from your
+                  Motion Curve Tracker points so you can read ease-in,
+                  ease-out, hang-time, and snaps like a Graph Editor.
+                </p>
+              </article>
+
+              <article class="roadmap-card reveal-card-up stagger-2">
+                <div class="roadmap-card-head">
+                  <span class="roadmap-status status-cyan">Planned</span>
+                  <span class="mono-muted">v1.1</span>
+                </div>
+                <h3 class="roadmap-title">
+                  Contrapposto &amp; Balance Plumb-Line Guides
+                </h3>
+                <p class="roadmap-desc">
+                  Draggable vertical gravity plumb lines and shoulder-vs-hip
+                  tilt overlays to check center-of-gravity balance and weight
+                  shifts directly over any pose.
+                </p>
+              </article>
+
+              <article class="roadmap-card reveal-card-up stagger-3">
+                <div class="roadmap-card-head">
+                  <span class="roadmap-status status-cyan">Planned</span>
+                  <span class="mono-muted">v1.1</span>
+                </div>
+                <h3 class="roadmap-title">Multi-Frame Pose Strip</h3>
+                <p class="roadmap-desc">
+                  Pin 3–6 key frames from a clip side-by-side into a compact
+                  thumbnail strip so you can compare anticipation, apex, and
+                  landing silhouettes at a glance.
+                </p>
+              </article>
+            </div>
+          </div>
+        </section>
+
+        <!-- Community Development Fund (Horizontal Supporter Tiers) -->
+        <section id="donate" class="section-block donate-section">
+          <div class="container">
+            <div class="donate-header-row">
+              <div class="section-head">
+                <span class="eyebrow" data-split-letters>Anilyze Development Fund</span>
+                <h2 class="section-title" data-split-letters>
+                  Free forever, funded by the animation community.
+                </h2>
+                <p class="section-subtitle reveal-text stagger-3">
+                  Anilyze stays free with no subscriptions or paywalls. Monthly
+                  supporters fund Windows code signing, codec maintenance, and
+                  new frame-by-frame study tools.
+                </p>
+              </div>
+
+              <a
+                href="#donate-once"
+                class="btn btn-secondary btn-md donate-once-btn reveal-card-up stagger-2"
+                data-donate-tier="once"
+              >
+                <svg class="icon text-primary" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
+                </svg>
+                <span>Make a One-Time Donation</span>
+              </a>
+            </div>
+
+            <div class="tiers-grid">
+              <!-- Supporter -->
+              <article class="tier-card reveal-card-up stagger-1">
+                <div class="tier-top">
+                  <span class="tier-eyebrow">Monthly</span>
+                  <h3 class="tier-name">Supporter</h3>
+                  <p class="tier-price">$5 <span>/ mo</span></p>
+                  <p class="tier-desc">
+                    Helps keep Anilyze builds signed, tested, and freely
+                    downloadable for everyone.
+                  </p>
+                </div>
+                <a
+                  href="#donate-supporter"
+                  class="btn btn-secondary btn-full"
+                  data-donate-tier="supporter"
+                >
+                  Join Supporter
+                </a>
+              </article>
+
+              <!-- Bronze -->
+              <article class="tier-card reveal-card-up stagger-2">
+                <div class="tier-top">
+                  <span class="tier-eyebrow">Monthly</span>
+                  <h3 class="tier-name">Bronze</h3>
+                  <p class="tier-price">$12 <span>/ mo</span></p>
+                  <p class="tier-desc">
+                    Directly supports FFmpeg codec maintenance and smooth
+                    Windows GPU playback.
+                  </p>
+                </div>
+                <a
+                  href="#donate-bronze"
+                  class="btn btn-secondary btn-full"
+                  data-donate-tier="bronze"
+                >
+                  Join Bronze
+                </a>
+              </article>
+
+              <!-- Silver -->
+              <article class="tier-card tier-card-cyan reveal-card-up stagger-3">
+                <div class="tier-top">
+                  <span class="tier-eyebrow text-cyan">Monthly</span>
+                  <h3 class="tier-name">Silver</h3>
+                  <p class="tier-price text-cyan">$24 <span>/ mo</span></p>
+                  <p class="tier-desc">
+                    Funds dedicated Grease Pencil, Motion Curve Tracker, and
+                    Onion-Skinning development.
+                  </p>
+                </div>
+                <a
+                  href="#donate-silver"
+                  class="btn btn-cyan btn-full"
+                  data-donate-tier="silver"
+                >
+                  Join Silver
+                </a>
+              </article>
+
+              <!-- Gold -->
+              <article class="tier-card tier-card-featured reveal-card-up stagger-4">
+                <div class="tier-top">
+                  <span class="tier-eyebrow text-primary">Studio Patron</span>
+                  <h3 class="tier-name">Gold</h3>
+                  <p class="tier-price text-primary">$50 <span>/ mo</span></p>
+                  <p class="tier-desc">
+                    For studios and lead animators backing full-time roadmap
+                    milestones.
+                  </p>
+                </div>
+                <a
+                  href="#donate-gold"
+                  class="btn btn-primary btn-full"
+                  data-donate-tier="gold"
+                >
+                  Join Gold
+                </a>
+              </article>
+            </div>
+          </div>
+        </section>
+
+        <!-- Feature Suggestions & Community Feedback -->
+        <section id="suggestions" class="section-block suggestions-section">
+          <div class="container">
+            <div class="suggestions-layout">
+              <div class="section-head">
+                <span class="eyebrow text-cyan" data-split-letters>Feedback</span>
+                <h2 class="section-title" data-split-letters>
+                  Have a feature idea or suggestion?
+                </h2>
+                <p class="section-subtitle reveal-text stagger-3">
+                  Let us know what would make studying animation easier in your
+                  workflow. Your feedback directly shapes what gets built next.
+                </p>
+                <div class="suggestions-alt-row reveal-card-up stagger-2">
+                  <a
+                    href="https://github.com/Animura7274/Anilyze_Animation-study-app/issues/new"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="btn btn-secondary btn-sm"
+                  >
+                    Open on GitHub Issues
+                  </a>
+                </div>
+              </div>
+
+              <form
+                id="suggestion-form"
+                class="suggestion-form reveal-card-right"
+              >
+                <div class="form-row">
+                  <div class="form-field">
+                    <label for="suggestion-title" class="form-label">
+                      Feature or Suggestion
+                    </label>
+                    <input
+                      id="suggestion-title"
+                      name="title"
+                      type="text"
+                      required
+                      maxlength="120"
+                      placeholder="e.g. Export pose strip as PNG, custom onion-skin colors..."
+                      class="form-input"
+                    />
+                  </div>
+
+                  <div class="form-field form-field-sm">
+                    <span id="suggestion-category-label" class="form-label">
+                      Area
+                    </span>
+                    <input
+                      type="hidden"
+                      id="suggestion-category"
+                      name="category"
+                      value="Study Mode"
+                    />
+                    <div class="studio-select" data-studio-select>
+                      <button
+                        type="button"
+                        class="studio-select-trigger"
+                        aria-haspopup="listbox"
+                        aria-expanded="false"
+                        aria-labelledby="suggestion-category-label suggestion-category-value"
+                        data-select-trigger
+                      >
+                        <span class="studio-select-left">
+                          <span class="select-dot select-dot-amber" data-select-dot aria-hidden="true"></span>
+                          <span id="suggestion-category-value" data-select-label>Study Mode</span>
+                        </span>
+                        <svg
+                          class="select-chevron"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="2.2"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                          aria-hidden="true"
+                        >
+                          <polyline points="6 9 12 15 18 9" />
+                        </svg>
+                      </button>
+
+                      <ul
+                        class="studio-select-menu"
+                        role="listbox"
+                        aria-labelledby="suggestion-category-label"
+                        hidden
+                        data-select-menu
+                      >
+                        <li role="option" aria-selected="true" class="studio-select-option is-selected" data-value="Study Mode" data-tone="amber" tabindex="-1">
+                          <span class="studio-select-left">
+                            <span class="select-dot select-dot-amber" aria-hidden="true"></span>
+                            <span>Study Mode</span>
+                          </span>
+                          <span class="select-check" aria-hidden="true">✓</span>
+                        </li>
+                        <li role="option" aria-selected="false" class="studio-select-option" data-value="Reference Board" data-tone="cyan" tabindex="-1">
+                          <span class="studio-select-left">
+                            <span class="select-dot select-dot-cyan" aria-hidden="true"></span>
+                            <span>Reference Board</span>
+                          </span>
+                          <span class="select-check" aria-hidden="true">✓</span>
+                        </li>
+                        <li role="option" aria-selected="false" class="studio-select-option" data-value="3D / Tracking" data-tone="cyan" tabindex="-1">
+                          <span class="studio-select-left">
+                            <span class="select-dot select-dot-cyan" aria-hidden="true"></span>
+                            <span>3D / Tracking</span>
+                          </span>
+                          <span class="select-check" aria-hidden="true">✓</span>
+                        </li>
+                        <li role="option" aria-selected="false" class="studio-select-option" data-value="Workflow / UI" data-tone="amber" tabindex="-1">
+                          <span class="studio-select-left">
+                            <span class="select-dot select-dot-amber" aria-hidden="true"></span>
+                            <span>Workflow / UI</span>
+                          </span>
+                          <span class="select-check" aria-hidden="true">✓</span>
+                        </li>
+                        <li role="option" aria-selected="false" class="studio-select-option" data-value="Bug Report" data-tone="red" tabindex="-1">
+                          <span class="studio-select-left">
+                            <span class="select-dot select-dot-red" aria-hidden="true"></span>
+                            <span>Bug Report</span>
+                          </span>
+                          <span class="select-check" aria-hidden="true">✓</span>
+                        </li>
+                      </ul>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="form-field">
+                  <label for="suggestion-details" class="form-label">
+                    Details <span class="mono-muted">(optional)</span>
+                  </label>
+                  <textarea
+                    id="suggestion-details"
+                    name="details"
+                    rows="4"
+                    maxlength="1200"
+                    placeholder="Describe how you'd use this while studying animation..."
+                    class="form-input form-textarea"
+                  ></textarea>
+                </div>
+
+                <div class="form-footer">
+                  <p class="form-status mono-muted" id="suggestion-status" role="status">
+                    No account needed. Sent directly to the developer.
+                  </p>
+                  <button type="submit" class="btn btn-primary btn-md" id="suggestion-submit">
+                    Send Suggestion
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <!-- Clean Footer -->
+      <footer class="site-footer">
+        <div class="container footer-inner">
+          <div class="footer-brand">
+            <img
+              src="./assets/anilyze-logo.png"
+              alt=""
+              width="22"
+              height="22"
+              class="brand-logo"
+            />
+            <span class="footer-title" data-footer-version>Anilyze v1.0.0</span>
+            <span class="footer-sep" aria-hidden="true">·</span>
+            <span class="mono-muted">100% Offline · Zero Data Collected</span>
+          </div>
+
+          <div class="footer-links">
+            <a
+              href="https://github.com/Animura7274/Anilyze_Animation-study-app/releases/download/v1.0.0/Anilyze-Setup-1.0.0.exe"
+              download
+              data-download-btn
+            >
+              Windows Download
+            </a>
+            <a
+              href="https://github.com/Animura7274/Anilyze_Animation-study-app/releases"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              GitHub Releases
+            </a>
+            <span class="footer-credit">Powered by FFmpeg &amp; Electron</span>
+          </div>
+        </div>
+      </footer>
+    </div>
+
+    <!-- Native Modal Dialog for Placeholder Donation Links -->
+    <dialog id="donate-dialog" class="studio-dialog" closedby="any">
+      <div class="dialog-card">
+        <div class="dialog-head">
+          <h3 class="card-title" id="donate-dialog-title">Support Anilyze</h3>
+          <button
+            type="button"
+            class="dialog-close"
+            data-close-dialog
+            aria-label="Close dialog"
+          >
+            ✕
+          </button>
+        </div>
+        <p class="card-body" id="donate-dialog-body">
+          Donation checkout links are opening soon. Check back shortly once
+          supporter tiers go live.
+        </p>
+        <div class="dialog-actions">
+          <button type="button" class="btn btn-primary btn-sm" data-close-dialog>
+            Got it
+          </button>
+        </div>
+      </div>
+    </dialog>
+
+    <!-- Native Full-Resolution Screenshot Lightbox -->
+    <dialog id="lightbox-dialog" class="lightbox-dialog" closedby="any">
+      <div class="lightbox-frame">
+        <div class="lightbox-head">
+          <span class="mono-text" id="lightbox-caption">Anilyze Screenshot</span>
+          <button
+            type="button"
+            class="dialog-close"
+            data-close-lightbox
+            aria-label="Close screenshot preview"
+          >
+            ✕
+          </button>
+        </div>
+        <img
+          id="lightbox-img"
+          src=""
+          alt="Enlarged Anilyze screenshot"
+          class="lightbox-img"
+        />
+      </div>
+    </dialog>
+
+    <script src="./main.js"></script>
+  </body>
+</html>

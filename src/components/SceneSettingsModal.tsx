@@ -1,10 +1,15 @@
 import React, { useEffect, useState } from 'react';
 import {
   AppWindow,
+  CheckCircle2,
   Cpu,
+  Download,
   HardDrive,
+  Info,
   Keyboard,
+  Loader2,
   Palette,
+  RefreshCw,
   RotateCcw,
   Settings,
   Sliders,
@@ -27,7 +32,8 @@ type SettingsTab =
   | 'saving'
   | 'window'
   | 'keybindings'
-  | 'scene';
+  | 'scene'
+  | 'about';
 
 const KEYBINDING_ROWS: Array<{
   action: keyof SceneSettings['keybindings'];
@@ -90,11 +96,42 @@ export const SceneSettingsModal: React.FC = () => {
     fileCount: number;
   } | null>(null);
   const [clearingCache, setClearingCache] = useState(false);
+  const [appVersion, setAppVersion] = useState<string>('');
+  const [checkingUpdates, setCheckingUpdates] = useState(false);
+  const [updateResult, setUpdateResult] = useState<{
+    status: 'update-available' | 'up-to-date' | 'unconfigured' | 'error';
+    currentVersion: string;
+    latestVersion?: string;
+    releaseUrl?: string;
+    releaseNotes?: string;
+    error?: string;
+  } | null>(null);
 
   useEffect(() => {
     if (!sceneSettingsOpen || activeTab !== 'performance') return;
     window.anilyzeAPI.getMediaCacheStats().then(setCacheStats);
   }, [sceneSettingsOpen, activeTab]);
+
+  useEffect(() => {
+    if (!sceneSettingsOpen || activeTab !== 'about') return;
+    window.anilyzeAPI.getAppVersion().then(setAppVersion);
+  }, [sceneSettingsOpen, activeTab]);
+
+  const handleCheckUpdates = async () => {
+    if (checkingUpdates) return;
+    setCheckingUpdates(true);
+    try {
+      const res = await window.anilyzeAPI.checkForUpdates();
+      setUpdateResult(res);
+      if (res.status === 'update-available' && res.latestVersion) {
+        showToast(`Update available: v${res.latestVersion}`, 'info');
+      } else if (res.status === 'up-to-date') {
+        showToast('Anilyze is up to date', 'success');
+      }
+    } finally {
+      setCheckingUpdates(false);
+    }
+  };
 
   const handleClearMediaCache = async () => {
     if (clearingCache) return;
@@ -149,6 +186,7 @@ export const SceneSettingsModal: React.FC = () => {
     { id: 'window', label: 'Window & Overlay', icon: <AppWindow className="w-3.5 h-3.5" /> },
     { id: 'keybindings', label: 'Keybindings', icon: <Keyboard className="w-3.5 h-3.5" /> },
     { id: 'scene', label: 'Current Scene', icon: <Sliders className="w-3.5 h-3.5" /> },
+    { id: 'about', label: 'About & Licenses', icon: <Info className="w-3.5 h-3.5" /> },
   ];
 
   const applyThemePreset = (preset: ThemePreset) => {
@@ -789,6 +827,172 @@ export const SceneSettingsModal: React.FC = () => {
                     <RotateCcw className="w-3.5 h-3.5" />
                     <span>Reset Board Camera (100%)</span>
                   </button>
+                </div>
+              </div>
+            )}
+
+            {/* ABOUT & LICENSES TAB */}
+            {activeTab === 'about' && (
+              <div className="space-y-4">
+                {/* Brand & Version Card */}
+                <div className="p-3.5 rounded-lg bg-studio-bg border border-studio-border flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <img
+                      src="./anilyze-logo.png"
+                      alt="Anilyze"
+                      className="w-10 h-10 object-contain shrink-0"
+                    />
+                    <div>
+                      <div className="text-sm font-semibold text-studio-text flex items-center gap-2">
+                        <span>Anilyze</span>
+                        <span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-studio-panel border border-studio-border text-studio-accent">
+                          v{appVersion || '...'}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-studio-muted mt-0.5">
+                        Animation reference board &amp; frame-by-frame motion study studio.
+                      </p>
+                      <p className="text-[10px] text-studio-dim mt-0.5">
+                        Runs 100% locally on your machine — collects zero user data.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* In-App Update Scanner */}
+                <div className="p-3.5 rounded-lg bg-studio-bg border border-studio-border space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <div className="font-medium text-studio-text">
+                        Software Updates
+                      </div>
+                      <div className="text-[11px] text-studio-muted">
+                        Scan GitHub Releases for newer versions of Anilyze
+                      </div>
+                    </div>
+                    <button
+                      onClick={handleCheckUpdates}
+                      disabled={checkingUpdates}
+                      className="flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium bg-studio-panel hover:bg-studio-elevated border border-studio-border text-studio-text disabled:opacity-50 transition-colors shrink-0"
+                    >
+                      {checkingUpdates ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin text-studio-accent" />
+                      ) : (
+                        <RefreshCw className="w-3.5 h-3.5 text-studio-accent" />
+                      )}
+                      <span>
+                        {checkingUpdates ? 'Scanning...' : 'Check for Updates'}
+                      </span>
+                    </button>
+                  </div>
+
+                  {updateResult && (
+                    <div className="pt-2 border-t border-studio-border text-[11px]">
+                      {updateResult.status === 'update-available' && (
+                        <div className="flex items-center justify-between gap-2 text-studio-accent">
+                          <span className="font-medium">
+                            New version available: v{updateResult.latestVersion}
+                          </span>
+                          {updateResult.releaseUrl && (
+                            <button
+                              onClick={() =>
+                                window.anilyzeAPI.openExternalUrl(
+                                  updateResult.releaseUrl!
+                                )
+                              }
+                              className="flex items-center gap-1 px-2.5 py-1 rounded bg-studio-accent hover:bg-studio-accentHover text-studio-bg font-semibold transition-colors"
+                            >
+                              <Download className="w-3 h-3" />
+                              <span>Download</span>
+                            </button>
+                          )}
+                        </div>
+                      )}
+                      {updateResult.status === 'up-to-date' && (
+                        <div className="flex items-center gap-1.5 text-emerald-400">
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          <span>
+                            You are on the latest version (v{updateResult.currentVersion}).
+                          </span>
+                        </div>
+                      )}
+                      {updateResult.status === 'unconfigured' && (
+                        <div className="text-studio-muted">
+                          Update feed is ready — set{' '}
+                          <code className="px-1 py-0.5 rounded bg-studio-panel text-studio-text font-mono text-[10px]">
+                            GITHUB_RELEASES_REPO
+                          </code>{' '}
+                          in <code className="font-mono text-[10px]">electron/updateService.ts</code> once your public repository is live.
+                        </div>
+                      )}
+                      {updateResult.status === 'error' && (
+                        <div className="text-red-300">
+                          {updateResult.error || 'Could not check for updates.'}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {/* Open-Source Licenses & Credits */}
+                <div className="space-y-1.5">
+                  <div className="text-[10px] font-semibold uppercase tracking-wider text-studio-dim">
+                    Open-Source Licenses &amp; Credits
+                  </div>
+                  <div className="rounded-lg border border-studio-border bg-studio-bg divide-y divide-studio-border text-[11px]">
+                    <div className="px-3 py-2 flex items-center justify-between gap-2">
+                      <div>
+                        <div className="font-medium text-studio-text">
+                          FFmpeg &amp; FFprobe (ffmpeg-static / ffprobe-static)
+                        </div>
+                        <div className="text-[10px] text-studio-dim">
+                          Video probing, thumbnails, proxy &amp; reverse-play transcoding
+                        </div>
+                      </div>
+                      <span className="font-mono text-[10px] text-studio-muted shrink-0">
+                        GPL / LGPL
+                      </span>
+                    </div>
+                    <div className="px-3 py-2 flex items-center justify-between gap-2">
+                      <div>
+                        <div className="font-medium text-studio-text">
+                          Electron &amp; Chromium
+                        </div>
+                        <div className="text-[10px] text-studio-dim">
+                          Cross-platform desktop runtime
+                        </div>
+                      </div>
+                      <span className="font-mono text-[10px] text-studio-muted shrink-0">
+                        MIT / BSD
+                      </span>
+                    </div>
+                    <div className="px-3 py-2 flex items-center justify-between gap-2">
+                      <div>
+                        <div className="font-medium text-studio-text">
+                          React, Zustand, Tailwind CSS &amp; Vite
+                        </div>
+                        <div className="text-[10px] text-studio-dim">
+                          UI framework, state management, styling, and build toolchain
+                        </div>
+                      </div>
+                      <span className="font-mono text-[10px] text-studio-muted shrink-0">
+                        MIT
+                      </span>
+                    </div>
+                    <div className="px-3 py-2 flex items-center justify-between gap-2">
+                      <div>
+                        <div className="font-medium text-studio-text">
+                          Lucide Icons &amp; Outfit Font
+                        </div>
+                        <div className="text-[10px] text-studio-dim">
+                          Interface iconography and typography
+                        </div>
+                      </div>
+                      <span className="font-mono text-[10px] text-studio-muted shrink-0">
+                        ISC / SIL OFL 1.1
+                      </span>
+                    </div>
+                  </div>
                 </div>
               </div>
             )}

@@ -57,6 +57,20 @@ export const App: React.FC = () => {
       }
     });
 
+    // Silent background update scan shortly after launch
+    const updateTimer = setTimeout(() => {
+      window.anilyzeAPI.checkForUpdates().then((res) => {
+        if (res.status === 'update-available' && res.latestVersion) {
+          useUIStore
+            .getState()
+            .showToast(
+              `Anilyze v${res.latestVersion} is available! Open Settings → About to download.`,
+              'info'
+            );
+        }
+      });
+    }, 3500);
+
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'F11') {
         e.preventDefault();
@@ -81,6 +95,7 @@ export const App: React.FC = () => {
       unsubMax();
       unsubClose();
       unsubOpenProject();
+      clearTimeout(updateTimer);
       window.removeEventListener('keydown', onKeyDown);
     };
   }, [

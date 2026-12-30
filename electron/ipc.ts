@@ -11,6 +11,11 @@ import {
   probeVideo,
 } from './mediaService';
 import {
+  checkForUpdates,
+  getAppVersion,
+  openExternalUrl,
+} from './updateService';
+import {
   checkFileExists,
   clearMediaCache,
   deleteVoiceNote,
@@ -139,4 +144,9 @@ export function registerIpcHandlers(controller: WindowController): void {
   // Media Cache Management
   ipcMain.handle('cache:getStats', () => getMediaCacheStats());
   ipcMain.handle('cache:clear', () => clearMediaCache());
+
+  // App Info & Update Scanner
+  ipcMain.handle('app:getVersion', () => getAppVersion());
+  ipcMain.handle('app:checkForUpdates', () => checkForUpdates());
+  ipcMain.handle('app:openExternal', (_e, url: string) => openExternalUrl(url));
 }

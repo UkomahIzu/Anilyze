@@ -1,0 +1,525 @@
+// Anilyze website scripts
+
+const GITHUB_REPO = 'Animura7274/Anilyze_Animation-study-app';
+const FALLBACK_VERSION = 'v1.0.0';
+const FALLBACK_RELEASE_URL = `https://github.com/${GITHUB_REPO}/releases/download/v1.0.0/Anilyze-Setup-1.0.0.exe`;
+
+const DONATION_LINKS = {
+  once: '',
+  supporter: '',
+  bronze: '',
+  silver: '',
+  gold: '',
+};
+
+const SUGGESTIONS_ENDPOINT = 'https://formspree.io/f/xljnveao';
+
+const TIER_LABELS = {
+  once: 'One-Time Donation',
+  supporter: 'Supporter ($5 / mo)',
+  bronze: 'Bronze ($12 / mo)',
+  silver: 'Silver ($24 / mo)',
+  gold: 'Gold ($50 / mo)',
+};
+
+const SHOWCASE_VIEWS = {
+  tracker: {
+    src: './assets/screenshots/motion-tracker.jpg',
+    alt: 'Anilyze Study Mode showing the Joint and Motion Curve Tracker plotting a motion arc across an animated character',
+    badge: 'Motion Curve Tracker',
+    caption:
+      'Click a joint, head, or hand frame by frame. Anilyze steps forward automatically and plots spacing dots and motion arcs right over your video.',
+  },
+  board: {
+    src: './assets/screenshots/board-view.jpg',
+    alt: 'Anilyze Infinite Reference Board with color-coded Group Boxes, 34 video clips, and nested trimmed sub-videos in the Library Sidebar',
+    badge: 'Infinite Reference Board',
+    caption:
+      'Organize dozens of reference clips inside color-coded Group Boxes, drop sticky notes, trim cuts into nested sub-videos, and draw directly on the canvas.',
+  },
+  compare: {
+    src: './assets/screenshots/compare-landscape.jpg',
+    alt: 'Anilyze Side-by-Side Compare mode syncing two animation clips frame-for-frame in Landscape Study Mode',
+    badge: 'Side-by-Side Compare',
+    caption:
+      'Drag any clip from the Library or Windows Explorer into the Compare pane to scrub two shots frame-for-frame with ±1f timing offset.',
+  },
+  portrait: {
+    src: './assets/screenshots/portrait-study.jpg',
+    alt: 'Anilyze Portrait Study Mode showing a full-height vertical video with bottom playback controls and resizable right-hand timeline',
+    badge: 'Portrait Study Mode',
+    caption:
+      'Auto-detects vertical videos and switches to a full-height Portrait workspace with Play & step buttons right underneath the video.',
+  },
+  settings: {
+    src: './assets/screenshots/settings-themes.jpg',
+    alt: 'Anilyze Settings modal showing Dark Studio, Obsidian, Cool Slate, and Midnight Ink themes and custom color pickers',
+    badge: 'Themes & Customization',
+    caption:
+      'Personalize Anilyze with 4 studio themes, custom color pickers, rebindable hotkeys, overlay defaults, and one-click media cache cleanup.',
+  },
+};
+
+// 1. Live GitHub Releases auto-wire for Download buttons
+async function hydrateLatestRelease() {
+  const downloadButtons = document.querySelectorAll('[data-download-btn]');
+  const downloadLabel = document.querySelector('[data-download-label]');
+  const releaseBadge = document.querySelector('[data-release-badge]');
+  const releaseMeta = document.querySelector('[data-release-meta]');
+  const footerVersion = document.querySelector('[data-footer-version]');
+
+  try {
+    const res = await fetch(
+      `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`,
+      { headers: { Accept: 'application/vnd.github+json' } }
+    );
+    if (!res.ok) return;
+
+    const release = await res.json();
+    const version = release.tag_name || FALLBACK_VERSION;
+    const assets = Array.isArray(release.assets) ? release.assets : [];
+    const exeAsset = assets.find(
+      (a) => typeof a.name === 'string' && a.name.toLowerCase().endsWith('.exe')
+    );
+
+    const directUrl =
+      exeAsset?.browser_download_url || release.html_url || FALLBACK_RELEASE_URL;
+
+    downloadButtons.forEach((el) => {
+      el.setAttribute('href', directUrl);
+    });
+
+    if (downloadLabel) {
+      downloadLabel.textContent = `Download for Windows (${version})`;
+    }
+    if (releaseBadge) {
+      releaseBadge.textContent = `${version} · Windows Desktop`;
+    }
+    if (footerVersion) {
+      footerVersion.textContent = `Anilyze ${version}`;
+    }
+    if (releaseMeta && exeAsset?.size) {
+      const sizeMb = (exeAsset.size / (1024 * 1024)).toFixed(0);
+      releaseMeta.textContent = `Free · Windows 10/11 (x64) · ${sizeMb} MB · 100% Offline`;
+    }
+  } catch {
+    // Keep clean static fallback URL & v1.0.0 copy when offline or rate-limited
+  }
+}
+
+// 2. Hero Screenshot View Switcher
+function initShowcaseTabs() {
+  const tabs = document.querySelectorAll('[data-showcase-tab]');
+  const img = document.querySelector('[data-showcase-img]');
+  const badge = document.querySelector('[data-showcase-badge]');
+  const caption = document.querySelector('[data-showcase-caption]');
+  const trigger = img?.closest('[data-lightbox-trigger]');
+
+  tabs.forEach((tab) => {
+    tab.addEventListener('click', () => {
+      const key = tab.getAttribute('data-showcase-tab');
+      const view = key ? SHOWCASE_VIEWS[key] : null;
+      if (!view || !img) return;
+
+      tabs.forEach((t) => {
+        const active = t === tab;
+        t.classList.toggle('is-active', active);
+        t.setAttribute('aria-selected', String(active));
+      });
+
+      img.setAttribute('src', view.src);
+      img.setAttribute('alt', view.alt);
+      if (badge) badge.textContent = view.badge;
+      if (caption) caption.textContent = view.caption;
+      if (trigger) {
+        trigger.setAttribute('data-lightbox-src', view.src);
+        trigger.setAttribute(
+          'data-lightbox-caption',
+          `${view.badge}: ${view.caption}`
+        );
+      }
+    });
+  });
+}
+
+// 3. Full-Resolution Screenshot Lightbox
+function initLightbox() {
+  const dialog = document.getElementById('lightbox-dialog');
+  const lightboxImg = document.getElementById('lightbox-img');
+  const lightboxCaption = document.getElementById('lightbox-caption');
+  const closeBtn = document.querySelector('[data-close-lightbox]');
+
+  if (!dialog || !lightboxImg) return;
+
+  const close = () => {
+    if (typeof dialog.close === 'function') dialog.close();
+  };
+
+  closeBtn?.addEventListener('click', close);
+  dialog.addEventListener('click', (e) => {
+    if (e.target === dialog) close();
+  });
+
+  document.querySelectorAll('[data-lightbox-trigger]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const src = btn.getAttribute('data-lightbox-src');
+      const cap = btn.getAttribute('data-lightbox-caption') || 'Anilyze Screenshot';
+      if (!src) return;
+      lightboxImg.setAttribute('src', src);
+      lightboxImg.setAttribute('alt', cap);
+      if (lightboxCaption) lightboxCaption.textContent = cap;
+      if (typeof dialog.showModal === 'function') dialog.showModal();
+    });
+  });
+}
+
+// 4. Donation Tier Links + Native <dialog> fallback while URLs are placeholders
+function initDonationButtons() {
+  const dialog = document.getElementById('donate-dialog');
+  const dialogTitle = document.getElementById('donate-dialog-title');
+  const closeBtns = document.querySelectorAll('[data-close-dialog]');
+
+  closeBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (dialog && typeof dialog.close === 'function') {
+        dialog.close();
+      }
+    });
+  });
+
+  if (dialog) {
+    dialog.addEventListener('click', (e) => {
+      if (e.target === dialog) {
+        dialog.close();
+      }
+    });
+  }
+
+  document.querySelectorAll('[data-donate-tier]').forEach((link) => {
+    const tier = link.getAttribute('data-donate-tier') || 'once';
+    const url = DONATION_LINKS[tier];
+
+    if (url) {
+      link.setAttribute('href', url);
+      link.setAttribute('target', '_blank');
+      link.setAttribute('rel', 'noopener noreferrer');
+      return;
+    }
+
+    link.addEventListener('click', (e) => {
+      e.preventDefault();
+      if (dialog && typeof dialog.showModal === 'function') {
+        if (dialogTitle) {
+          dialogTitle.textContent = `Support Anilyze (${TIER_LABELS[tier] || 'Donate'})`;
+        }
+        dialog.showModal();
+      }
+    });
+  });
+}
+
+// 5. Cursor Spotlight Glow on Bento Cards
+function initCardSpotlight() {
+  if (!window.matchMedia('(pointer: fine)').matches) return;
+  document.querySelectorAll('.bento-card').forEach((card) => {
+    card.addEventListener('pointermove', (e) => {
+      const rect = card.getBoundingClientRect();
+      card.style.setProperty('--mx', `${e.clientX - rect.left}px`);
+      card.style.setProperty('--my', `${e.clientY - rect.top}px`);
+    });
+  });
+}
+
+// 6. Fallback Scroll Reveals (only when native CSS animation-timeline: view() isn't supported)
+function initScrollRevealFallback() {
+  const prefersMotion = window.matchMedia(
+    '(prefers-reduced-motion: no-preference)'
+  ).matches;
+  const supportsViewTimeline = CSS.supports(
+    '(animation-timeline: view()) and (animation-range: entry)'
+  );
+  if (!prefersMotion || supportsViewTimeline) return;
+
+  const targets = document.querySelectorAll(
+    '.reveal-on-scroll, .reveal-card-up, .reveal-card-left, .reveal-card-right, .reveal-text'
+  );
+  if (targets.length === 0) return;
+
+  targets.forEach((el) => {
+    el.classList.add('js-reveal-pending');
+    if (el.classList.contains('stagger-2')) el.style.transitionDelay = '80ms';
+    else if (el.classList.contains('stagger-3')) el.style.transitionDelay = '160ms';
+    else if (el.classList.contains('stagger-4')) el.style.transitionDelay = '240ms';
+  });
+
+  const observer = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('js-reveal-visible');
+          observer.unobserve(entry.target);
+        }
+      }
+    },
+    { threshold: 0.12 }
+  );
+
+  targets.forEach((el) => observer.observe(el));
+}
+
+// 7. Letter-by-Letter Kinetic Text Animations (accessible + preserves word wrap & gradients)
+function initLetterAnimations() {
+  if (
+    !window.matchMedia('(prefers-reduced-motion: no-preference)').matches
+  ) {
+    return;
+  }
+
+  const elements = document.querySelectorAll('[data-split-letters]');
+  if (elements.length === 0) return;
+
+  const scrollTargets = [];
+
+  elements.forEach((el) => {
+    const fullText = (el.textContent || '').replace(/\s+/g, ' ').trim();
+    if (!fullText) return;
+    el.setAttribute('aria-label', fullText);
+
+    const isHero = el.getAttribute('data-split-letters') === 'hero';
+    el.style.setProperty('--char-step', isHero ? '20ms' : '15ms');
+
+    let charIndex = 0;
+
+    const splitTextNode = (text) => {
+      const frag = document.createDocumentFragment();
+      const tokens = text.replace(/\s+/g, ' ').split(/(\s+)/);
+
+      for (const token of tokens) {
+        if (!token) continue;
+        if (/^\s+$/.test(token)) {
+          const sp = document.createElement('span');
+          sp.className = 'split-space';
+          sp.setAttribute('aria-hidden', 'true');
+          sp.textContent = '\u00A0';
+          frag.appendChild(sp);
+        } else {
+          const wordSpan = document.createElement('span');
+          wordSpan.className = 'split-word';
+          wordSpan.setAttribute('aria-hidden', 'true');
+          for (const ch of Array.from(token)) {
+            const charSpan = document.createElement('span');
+            charSpan.className = 'split-char';
+            charSpan.style.setProperty('--char-i', String(charIndex));
+            charSpan.textContent = ch;
+            wordSpan.appendChild(charSpan);
+            charIndex += 1;
+          }
+          frag.appendChild(wordSpan);
+        }
+      }
+      return frag;
+    };
+
+    const childNodes = Array.from(el.childNodes);
+    el.textContent = '';
+
+    for (const node of childNodes) {
+      if (node.nodeType === Node.TEXT_NODE) {
+        el.appendChild(splitTextNode(node.textContent || ''));
+      } else if (node.nodeType === Node.ELEMENT_NODE) {
+        const clone = node.cloneNode(false);
+        clone.setAttribute('aria-hidden', 'true');
+        clone.appendChild(splitTextNode(node.textContent || ''));
+        el.appendChild(clone);
+      }
+    }
+
+    if (isHero) {
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          el.classList.add('is-letters-in');
+        });
+      });
+    } else {
+      scrollTargets.push(el);
+    }
+  });
+
+  if (scrollTargets.length === 0) return;
+
+  const observer = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('is-letters-in');
+          observer.unobserve(entry.target);
+        }
+      }
+    },
+    { threshold: 0.2 }
+  );
+
+  scrollTargets.forEach((el) => observer.observe(el));
+}
+
+// 8. Custom Studio Dropdown (accessible keyboard + mouse listbox)
+function initStudioSelects() {
+  document.querySelectorAll('[data-studio-select]').forEach((root) => {
+    const trigger = root.querySelector('[data-select-trigger]');
+    const menu = root.querySelector('[data-select-menu]');
+    const label = root.querySelector('[data-select-label]');
+    const dot = root.querySelector('[data-select-dot]');
+    const hiddenInput = root.parentElement?.querySelector('input[type="hidden"]');
+    const options = Array.from(root.querySelectorAll('.studio-select-option'));
+    if (!trigger || !menu) return;
+
+    const closeMenu = () => {
+      menu.hidden = true;
+      trigger.setAttribute('aria-expanded', 'false');
+    };
+
+    const openMenu = () => {
+      menu.hidden = false;
+      trigger.setAttribute('aria-expanded', 'true');
+      const selected =
+        options.find((o) => o.classList.contains('is-selected')) || options[0];
+      selected?.focus();
+    };
+
+    const selectOption = (opt) => {
+      const value = opt.getAttribute('data-value') || '';
+      const tone = opt.getAttribute('data-tone') || 'amber';
+      options.forEach((o) => {
+        const isCurrent = o === opt;
+        o.classList.toggle('is-selected', isCurrent);
+        o.setAttribute('aria-selected', String(isCurrent));
+      });
+      if (label) label.textContent = value;
+      if (dot) dot.className = `select-dot select-dot-${tone}`;
+      if (hiddenInput) hiddenInput.value = value;
+      closeMenu();
+      trigger.focus();
+    };
+
+    trigger.addEventListener('click', () => {
+      if (menu.hidden) openMenu();
+      else closeMenu();
+    });
+
+    trigger.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        openMenu();
+      }
+    });
+
+    options.forEach((opt, idx) => {
+      opt.addEventListener('click', () => selectOption(opt));
+      opt.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          options[(idx + 1) % options.length]?.focus();
+        } else if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          options[(idx - 1 + options.length) % options.length]?.focus();
+        } else if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          selectOption(opt);
+        } else if (e.key === 'Escape') {
+          e.preventDefault();
+          closeMenu();
+          trigger.focus();
+        }
+      });
+    });
+
+    document.addEventListener('pointerdown', (e) => {
+      if (!menu.hidden && !root.contains(e.target)) {
+        closeMenu();
+      }
+    });
+  });
+}
+
+// 9. Feature Suggestions Form (Formspree / Web3Forms direct email OR pre-filled GitHub Issue fallback)
+function initSuggestionForm() {
+  const form = document.getElementById('suggestion-form');
+  const statusEl = document.getElementById('suggestion-status');
+  const submitBtn = document.getElementById('suggestion-submit');
+  if (!form) return;
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const data = new FormData(form);
+    const title = String(data.get('title') || '').trim();
+    const category = String(data.get('category') || 'Study Mode').trim();
+    const details = String(data.get('details') || '').trim();
+    if (!title) return;
+
+    // If Formspree / Web3Forms endpoint is configured, submit silently right from the page
+    if (SUGGESTIONS_ENDPOINT) {
+      if (submitBtn) submitBtn.disabled = true;
+      if (statusEl) {
+        statusEl.className = 'form-status mono-muted';
+        statusEl.textContent = 'Sending suggestion...';
+      }
+      try {
+        const res = await fetch(SUGGESTIONS_ENDPOINT, {
+          method: 'POST',
+          headers: {
+            Accept: 'application/json',
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            subject: `[Anilyze Suggestion | ${category}] ${title}`,
+            category,
+            title,
+            details,
+          }),
+        });
+        if (!res.ok) throw new Error('Request failed');
+        form.reset();
+        if (statusEl) {
+          statusEl.className = 'form-status mono-muted is-success';
+          statusEl.textContent = 'Thanks! Your suggestion has been sent.';
+        }
+      } catch {
+        if (statusEl) {
+          statusEl.className = 'form-status mono-muted is-error';
+          statusEl.textContent =
+            'Could not send right now. Please try again or use GitHub Issues.';
+        }
+      } finally {
+        if (submitBtn) submitBtn.disabled = false;
+      }
+      return;
+    }
+
+    // Zero-setup fallback: open a cleanly pre-filled GitHub Issue on the Anilyze repo
+    const issueTitle = encodeURIComponent(`[${category}] ${title}`);
+    const issueBody = encodeURIComponent(
+      `### Suggestion Category\n${category}\n\n### Details\n${
+        details || '_No additional details provided._'
+      }\n\n---\n_Submitted from the Anilyze landing page_`
+    );
+    window.open(
+      `https://github.com/${GITHUB_REPO}/issues/new?title=${issueTitle}&body=${issueBody}`,
+      '_blank',
+      'noopener,noreferrer'
+    );
+    if (statusEl) {
+      statusEl.className = 'form-status mono-muted is-success';
+      statusEl.textContent = 'Opened pre-filled suggestion on GitHub Issues!';
+    }
+  });
+}
+
+hydrateLatestRelease();
+initShowcaseTabs();
+initLightbox();
+initDonationButtons();
+initCardSpotlight();
+initScrollRevealFallback();
+initLetterAnimations();
+initStudioSelects();
+initSuggestionForm();

@@ -78,6 +78,9 @@ contextBridge.exposeInMainWorld('anilyzeAPI', {
     ipcRenderer.invoke('project:consumePendingFile'),
   getMediaCacheStats: () => ipcRenderer.invoke('cache:getStats'),
   clearMediaCache: () => ipcRenderer.invoke('cache:clear'),
+  getAppVersion: () => ipcRenderer.invoke('app:getVersion'),
+  checkForUpdates: () => ipcRenderer.invoke('app:checkForUpdates'),
+  openExternalUrl: (url: string) => ipcRenderer.invoke('app:openExternal', url),
 
   // App Utility — reliable Windows Explorer drag-and-drop file paths
   getPathForFile: (file: File) => {

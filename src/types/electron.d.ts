@@ -50,6 +50,16 @@ export interface AnilyzeAPI {
   consumePendingProjectFile: () => Promise<string | null>;
   getMediaCacheStats: () => Promise<{ bytes: number; fileCount: number }>;
   clearMediaCache: () => Promise<{ freedBytes: number; deletedFiles: number }>;
+  getAppVersion: () => Promise<string>;
+  checkForUpdates: () => Promise<{
+    status: 'update-available' | 'up-to-date' | 'unconfigured' | 'error';
+    currentVersion: string;
+    latestVersion?: string;
+    releaseUrl?: string;
+    releaseNotes?: string;
+    error?: string;
+  }>;
+  openExternalUrl: (url: string) => Promise<boolean>;
 
   // App Utility
   getPathForFile: (file: File) => string;
