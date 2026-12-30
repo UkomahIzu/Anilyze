@@ -5,11 +5,14 @@ const FALLBACK_VERSION = 'v1.0.0';
 const FALLBACK_RELEASE_URL = `https://github.com/${GITHUB_REPO}/releases/download/v1.0.0/Anilyze-Setup-1.0.0.exe`;
 
 const DONATION_LINKS = {
-  once: '',
-  supporter: '',
-  bronze: '',
-  silver: '',
-  gold: '',
+  once: 'https://paystack.shop/pay/anilyze-onetime',
+  supporter: 'https://paystack.shop/pay/anilyze-supporter-tier',
+  bronze: 'https://paystack.shop/pay/anilyze-bronze-tier',
+  silver: 'https://paystack.shop/pay/anilyze-silver-tier',
+  gold: 'https://paystack.shop/pay/anilyze-gold-tier',
+  platinum: 'https://paystack.shop/pay/anilyze-platinum-tier',
+  titanium: 'https://paystack.shop/pay/anilyze-titanium-tier',
+  diamond: 'https://paystack.shop/pay/anilyze-diamond-tier',
 };
 
 const SUGGESTIONS_ENDPOINT = 'https://formspree.io/f/xljnveao';
@@ -20,6 +23,9 @@ const TIER_LABELS = {
   bronze: 'Bronze ($12 / mo)',
   silver: 'Silver ($24 / mo)',
   gold: 'Gold ($50 / mo)',
+  platinum: 'Platinum ($100 / mo)',
+  titanium: 'Titanium ($250 / mo)',
+  diamond: 'Diamond ($500 / mo)',
 };
 
 const SHOWCASE_VIEWS = {
@@ -444,9 +450,21 @@ function initStudioSelects() {
 // 9. Feature Suggestions Form (Formspree / Web3Forms direct email OR pre-filled GitHub Issue fallback)
 function initSuggestionForm() {
   const form = document.getElementById('suggestion-form');
+  const titleInput = document.getElementById('suggestion-title');
+  const titleError = document.getElementById('suggestion-title-error');
   const statusEl = document.getElementById('suggestion-status');
   const submitBtn = document.getElementById('suggestion-submit');
   if (!form) return;
+
+  const clearTitleError = () => {
+    titleInput?.classList.remove('is-invalid');
+    titleInput?.removeAttribute('aria-invalid');
+    if (titleError) titleError.hidden = true;
+  };
+
+  titleInput?.addEventListener('input', () => {
+    if (titleInput.value.trim()) clearTitleError();
+  });
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -454,7 +472,14 @@ function initSuggestionForm() {
     const title = String(data.get('title') || '').trim();
     const category = String(data.get('category') || 'Study Mode').trim();
     const details = String(data.get('details') || '').trim();
-    if (!title) return;
+    if (!title) {
+      titleInput?.classList.add('is-invalid');
+      titleInput?.setAttribute('aria-invalid', 'true');
+      if (titleError) titleError.hidden = false;
+      titleInput?.focus();
+      return;
+    }
+    clearTitleError();
 
     // If Formspree / Web3Forms endpoint is configured, submit silently right from the page
     if (SUGGESTIONS_ENDPOINT) {
@@ -514,7 +539,106 @@ function initSuggestionForm() {
   });
 }
 
+// Theme Toggle (follows system preference by default, persists override in localStorage)
+function initThemeToggle() {
+  const meta = document.querySelector('meta[name="color-scheme"]');
+  const toggleBtn = document.querySelector('[data-theme-toggle]');
+  if (!meta || !toggleBtn) return;
+
+  const systemDark = window.matchMedia('(prefers-color-scheme: dark)');
+
+  const getStored = () => {
+    try {
+      const val = localStorage.getItem('color-scheme');
+      return val === 'light' || val === 'dark' ? val : null;
+    } catch {
+      return null;
+    }
+  };
+
+  const applyMeta = (scheme) => {
+    meta.setAttribute('content', scheme || 'light dark');
+  };
+
+  toggleBtn.addEventListener('click', () => {
+    const stored = getStored();
+    const systemScheme = systemDark.matches ? 'dark' : 'light';
+    const currentRendered = stored || systemScheme;
+    const target = currentRendered === 'dark' ? 'light' : 'dark';
+
+    try {
+      if (target === systemScheme) {
+        localStorage.removeItem('color-scheme');
+        applyMeta(null);
+      } else {
+        localStorage.setItem('color-scheme', target);
+        applyMeta(target);
+      }
+    } catch {
+      applyMeta(target);
+    }
+  });
+
+  window.addEventListener('storage', (e) => {
+    if (e.key === 'color-scheme') {
+      applyMeta(
+        e.newValue === 'light' || e.newValue === 'dark' ? e.newValue : null
+      );
+    }
+  });
+}
+
+// Mobile Left Side-Menu Drawer
+function initMobileDrawer() {
+  const openBtn = document.querySelector('[data-mobile-menu-open]');
+  const closeBtn = document.querySelector('[data-mobile-menu-close]');
+  const drawer = document.getElementById('mobile-drawer');
+  const backdrop = document.querySelector('[data-mobile-drawer-backdrop]');
+  const navLinks = document.querySelectorAll('[data-mobile-nav-link]');
+  if (!openBtn || !drawer || !backdrop) return;
+
+  const open = () => {
+    drawer.inert = false;
+    backdrop.hidden = false;
+    requestAnimationFrame(() => {
+      backdrop.classList.add('is-open');
+      drawer.classList.add('is-open');
+    });
+    openBtn.setAttribute('aria-expanded', 'true');
+    document.body.style.overflow = 'hidden';
+  };
+
+  const close = (restoreFocus = false) => {
+    if (restoreFocus || drawer.contains(document.activeElement)) {
+      openBtn.focus();
+    }
+    backdrop.classList.remove('is-open');
+    drawer.classList.remove('is-open');
+    drawer.inert = true;
+    openBtn.setAttribute('aria-expanded', 'false');
+    document.body.style.overflow = '';
+    setTimeout(() => {
+      if (!drawer.classList.contains('is-open')) {
+        backdrop.hidden = true;
+      }
+    }, 240);
+  };
+
+  openBtn.addEventListener('click', open);
+  closeBtn?.addEventListener('click', () => close(true));
+  backdrop.addEventListener('click', () => close(false));
+  navLinks.forEach((link) => link.addEventListener('click', () => close(false)));
+
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && drawer.classList.contains('is-open')) {
+      close(true);
+    }
+  });
+}
+
 hydrateLatestRelease();
+initThemeToggle();
+initMobileDrawer();
 initShowcaseTabs();
 initLightbox();
 initDonationButtons();

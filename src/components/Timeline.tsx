@@ -65,6 +65,7 @@ const MARKER_TYPES: KeyframeMarkerType[] = ['key', 'extreme', 'breakdown', 'hold
 type SnapMode = 'frame' | 'grid' | 'playhead';
 
 interface TimelineProps {
+  compact?: boolean;
   currentFrame: number;
   totalFrames: number;
   fps: number;
@@ -100,6 +101,7 @@ function chooseMajorTickStep(visibleSpan: number): number {
 }
 
 export const Timeline: React.FC<TimelineProps> = ({
+  compact = false,
   currentFrame,
   totalFrames,
   fps,
@@ -631,6 +633,178 @@ export const Timeline: React.FC<TimelineProps> = ({
       className="bg-studio-surface border-t border-studio-border select-none flex flex-col shrink-0"
     >
       {/* Timeline Top Action Bar: Keyframe Markers + Snapping + A-B Loop */}
+      {compact ? (
+        <div className="px-3 py-2.5 bg-studio-panel/70 border-b border-studio-border space-y-2.5 text-xs">
+          {/* Row 1: Markers header + quick icon actions */}
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[10px] uppercase tracking-wider text-studio-dim font-semibold">
+              Keyframe Markers
+            </span>
+            <div className="flex items-center gap-1">
+              <button
+                onClick={() => onJumpMarker('prev')}
+                disabled={markers.length === 0}
+                title="Jump to Previous Marker (Up Arrow)"
+                className="p-1 rounded bg-studio-bg hover:bg-studio-elevated border border-studio-border text-studio-muted hover:text-studio-text disabled:opacity-35 transition-colors"
+              >
+                <ChevronLeft className="w-3.5 h-3.5" />
+              </button>
+              <button
+                onClick={() => onJumpMarker('next')}
+                disabled={markers.length === 0}
+                title="Jump to Next Marker (Down Arrow)"
+                className="p-1 rounded bg-studio-bg hover:bg-studio-elevated border border-studio-border text-studio-muted hover:text-studio-text disabled:opacity-35 transition-colors"
+              >
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+              <button
+                onClick={onToggleMarkersVisible}
+                title={
+                  markersVisible
+                    ? 'Hide Markers (Self-Test Mode)'
+                    : 'Show Keyframe Markers'
+                }
+                className={`p-1 rounded border transition-colors ${
+                  markersVisible
+                    ? 'bg-studio-bg border-studio-border text-studio-muted hover:text-studio-text'
+                    : 'bg-studio-accent/20 border-studio-accent/50 text-studio-accent'
+                }`}
+              >
+                {markersVisible ? (
+                  <Eye className="w-3.5 h-3.5" />
+                ) : (
+                  <EyeOff className="w-3.5 h-3.5" />
+                )}
+              </button>
+              <button
+                onClick={() => setShowTimingStrip((prev) => !prev)}
+                title="Toggle Timing & Hold Interval Readout"
+                className={`flex items-center gap-1 px-1.5 py-1 rounded border text-[10px] transition-colors ${
+                  showTimingStrip
+                    ? 'bg-studio-accent/20 border-studio-accent/50 text-studio-accent font-medium'
+                    : 'bg-studio-bg border-studio-border text-studio-muted hover:text-studio-text'
+                }`}
+              >
+                <Clock className="w-3 h-3" />
+                <span>Timing</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Row 2: 2x2 Balanced Marker Type Buttons */}
+          <div className="grid grid-cols-2 gap-1.5">
+            {MARKER_TYPES.map((type) => {
+              const meta = MARKER_META[type];
+              const hotkey = markerHotkeyFor(type);
+              return (
+                <button
+                  key={type}
+                  onClick={() => onDropMarker(type)}
+                  title={`Drop ${meta.label} marker on current frame (Hotkey ${hotkey})`}
+                  className="flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded bg-studio-bg hover:bg-studio-elevated border border-studio-border text-[11px] text-studio-text transition-colors"
+                >
+                  <span className="flex items-center gap-1.5 min-w-0">
+                    <span
+                      style={{ backgroundColor: meta.fill }}
+                      className="w-2 h-2 rotate-45 inline-block shrink-0"
+                    />
+                    <span className="truncate">{meta.label}</span>
+                  </span>
+                  <span className="text-[10px] font-mono text-studio-dim shrink-0">
+                    {hotkey}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Row 3: Snapping + Fit + A-B Loop */}
+          <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-studio-border/60">
+            <div className="flex items-center gap-1.5">
+              <div className="flex items-center bg-studio-bg border border-studio-border rounded p-0.5">
+                <button
+                  onClick={() => setSnapEnabled((prev) => !prev)}
+                  title={snapEnabled ? 'Snapping Enabled' : 'Snapping Disabled'}
+                  className={`p-1 rounded transition-colors ${
+                    snapEnabled
+                      ? 'bg-studio-blue text-white'
+                      : 'text-studio-dim hover:text-studio-text'
+                  }`}
+                >
+                  <Magnet className="w-3 h-3" />
+                </button>
+                <select
+                  value={snapMode}
+                  onChange={(e) => {
+                    setSnapMode(e.target.value as SnapMode);
+                    setSnapEnabled(true);
+                  }}
+                  title="Marker Snapping Target"
+                  className="bg-transparent text-[11px] text-studio-text px-1 outline-none cursor-pointer"
+                >
+                  <option value="frame" className="bg-studio-panel">
+                    Snap: Frame
+                  </option>
+                  <option value="grid" className="bg-studio-panel">
+                    Snap: Grid ({chooseMajorTickStep(viewSpan)}f)
+                  </option>
+                  <option value="playhead" className="bg-studio-panel">
+                    Snap: Scrubber
+                  </option>
+                </select>
+              </div>
+
+              {isZoomed && (
+                <button
+                  onClick={() => setViewRange({ start: 0, end: maxFrame })}
+                  title="Reset Timeline Zoom (Home)"
+                  className="flex items-center gap-1 px-1.5 py-1 rounded bg-studio-bg hover:bg-studio-elevated border border-studio-border text-[10px] text-studio-muted hover:text-studio-text transition-colors"
+                >
+                  <Maximize2 className="w-3 h-3" />
+                </button>
+              )}
+            </div>
+
+            <div className="flex items-center gap-1">
+              <button
+                onClick={() => {
+                  const outBound = loopOutFrame ?? maxFrame;
+                  onSetLoopIn(Math.min(currentFrame, Math.max(0, outBound - 1)));
+                }}
+                title={`Set Loop In at current frame (${keybindings.loopIn.toUpperCase()})`}
+                className="px-2 py-1 rounded bg-studio-bg hover:bg-studio-elevated border border-studio-border text-[11px] text-studio-text transition-colors"
+              >
+                In{' '}
+                <span className="font-mono text-[10px] text-studio-dim">
+                  {keybindings.loopIn.toUpperCase()}
+                </span>
+              </button>
+              <button
+                onClick={() => {
+                  const inBound = loopInFrame ?? 0;
+                  onSetLoopOut(Math.max(currentFrame, Math.min(maxFrame, inBound + 1)));
+                }}
+                title={`Set Loop Out at current frame (${keybindings.loopOut.toUpperCase()})`}
+                className="px-2 py-1 rounded bg-studio-bg hover:bg-studio-elevated border border-studio-border text-[11px] text-studio-text transition-colors"
+              >
+                Out{' '}
+                <span className="font-mono text-[10px] text-studio-dim">
+                  {keybindings.loopOut.toUpperCase()}
+                </span>
+              </button>
+              {hasCustomLoop && (
+                <button
+                  onClick={onClearLoop}
+                  title={`Clear A–B Loop (${loopStart}–${loopEnd})`}
+                  className="p-1 rounded bg-studio-accent/15 border border-studio-accent/40 text-studio-accent hover:text-white transition-colors"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      ) : (
       <div className="px-3 py-1.5 bg-studio-panel border-b border-studio-border flex flex-wrap items-center justify-between gap-2 text-xs">
         {/* Left: Keyframe Training Marker Controls */}
         <div className="flex items-center gap-1.5 flex-wrap">
@@ -810,6 +984,7 @@ export const Timeline: React.FC<TimelineProps> = ({
           </div>
         </div>
       </div>
+      )}
 
       {/* Timing & Beat Interval Strip (Auto X-Sheet Readout) */}
       {showTimingStrip && (

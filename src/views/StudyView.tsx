@@ -1132,8 +1132,115 @@ export const StudyView: React.FC = () => {
     </div>
   );
 
+  const portraitPlaybackCardEl = (
+    <div className="px-3 py-2.5 bg-studio-surface border-b border-studio-border space-y-2.5 shrink-0">
+      <div className="flex items-center justify-between">
+        <span className="text-[10px] uppercase tracking-wider text-studio-dim font-semibold">
+          Playback &amp; Speed
+        </span>
+        <button
+          onClick={() => setMuted((prev) => !prev)}
+          title={muted ? 'Unmute' : 'Mute'}
+          className="flex items-center gap-1 px-2 py-0.5 rounded bg-studio-panel hover:bg-studio-elevated border border-studio-border text-[11px] text-studio-muted hover:text-studio-text transition-colors"
+        >
+          {muted ? (
+            <>
+              <VolumeX className="w-3.5 h-3.5" />
+              <span>Muted</span>
+            </>
+          ) : (
+            <>
+              <Volume2 className="w-3.5 h-3.5 text-studio-accent" />
+              <span>Sound</span>
+            </>
+          )}
+        </button>
+      </div>
+
+      {/* Speed Presets Row */}
+      <div className="grid grid-cols-5 gap-1 bg-studio-bg border border-studio-border rounded p-0.5">
+        {PLAYBACK_SPEEDS.map((spd) => (
+          <button
+            key={spd}
+            onClick={() =>
+              updateActiveStudyData((prev) => ({
+                ...prev,
+                playbackSpeed: spd,
+              }))
+            }
+            className={`py-1 rounded text-[11px] font-mono text-center transition-colors ${
+              playbackSpeed === spd
+                ? 'bg-studio-accent text-studio-bg font-semibold'
+                : 'text-studio-muted hover:text-studio-text'
+            }`}
+          >
+            {spd}x
+          </button>
+        ))}
+      </div>
+
+      {/* Cadence (1s/2s/3s) + Reverse Controls Row */}
+      <div className="flex items-center justify-between gap-2">
+        <div
+          className="flex items-center bg-studio-bg border border-studio-border rounded p-0.5 text-[11px] font-mono"
+          title="Frame step & playback cadence (On 1s, On 2s, On 3s)"
+        >
+          {([1, 2, 3] as const).map((cad) => (
+            <button
+              key={cad}
+              onClick={() => setStudyStepCadence(cad)}
+              className={`px-2 py-0.5 rounded transition-colors ${
+                studyStepCadence === cad
+                  ? 'bg-studio-accent text-studio-bg font-semibold'
+                  : 'text-studio-muted hover:text-studio-text'
+              }`}
+            >
+              {cad}s
+            </button>
+          ))}
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          <button
+            onClick={() => setIsReversed((prev) => !prev)}
+            title="Toggle Reverse Playback"
+            className={`flex items-center gap-1 px-2 py-1 rounded text-[11px] font-medium border transition-colors ${
+              isReversed
+                ? 'bg-studio-accent text-studio-bg border-studio-accent'
+                : 'bg-studio-panel hover:bg-studio-elevated text-studio-muted hover:text-studio-text border-studio-border'
+            }`}
+          >
+            <Rewind className="w-3.5 h-3.5" />
+            <span>Rev</span>
+          </button>
+
+          {!reverseProxyPath ? (
+            <button
+              onClick={handleBuildReverseProxy}
+              disabled={buildingReverseProxy}
+              title="Generate a cached FFmpeg intra-frame reversed MP4 for silky-smooth reverse playback"
+              className="flex items-center gap-1 px-2 py-1 rounded text-[11px] bg-studio-panel hover:bg-studio-elevated border border-studio-border text-studio-muted hover:text-studio-text disabled:opacity-50 transition-colors"
+            >
+              {buildingReverseProxy ? (
+                <Loader2 className="w-3 h-3 animate-spin text-studio-accent" />
+              ) : (
+                <Sparkles className="w-3 h-3 text-studio-accent" />
+              )}
+              <span>{buildingReverseProxy ? 'Building...' : 'Smooth Rev'}</span>
+            </button>
+          ) : (
+            <span className="px-2 py-1 rounded text-[10px] font-mono bg-emerald-500/15 border border-emerald-500/40 text-emerald-300">
+              Rev Ready
+            </span>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+
   const timelineEl = (
     <Timeline
+      compact={isPortraitLayout}
       currentFrame={currentFrame}
       totalFrames={totalFrames}
       fps={effectiveFps}
@@ -1549,8 +1656,8 @@ export const StudyView: React.FC = () => {
               className="absolute top-0 left-0 bottom-0 w-1.5 cursor-col-resize hover:bg-studio-accent/60 active:bg-studio-accent transition-colors z-40"
             />
             {toolbarEl}
-            <div className="mt-auto">
-              {transportEl}
+            {portraitPlaybackCardEl}
+            <div className="flex-1 flex flex-col justify-end">
               {timelineEl}
             </div>
           </aside>
