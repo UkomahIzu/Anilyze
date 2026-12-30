@@ -1278,110 +1278,18 @@
                   ></textarea>
                 </div>
 
-                <div class="form-row form-row-supporter">
-                  <div class="form-field">
-                    <span id="suggestion-tier-label" class="form-label">
-                      Supporter Tier <span class="mono-muted">(optional · Silver+ priority)</span>
-                    </span>
-                    <input
-                      type="hidden"
-                      id="suggestion-tier"
-                      name="supporter_tier"
-                      value="None (Free User)"
-                    />
-                    <div class="studio-select" data-studio-select>
-                      <button
-                        type="button"
-                        class="studio-select-trigger"
-                        aria-haspopup="listbox"
-                        aria-expanded="false"
-                        aria-labelledby="suggestion-tier-label suggestion-tier-value"
-                        data-select-trigger
-                      >
-                        <span class="studio-select-left">
-                          <span class="select-dot select-dot-neutral" data-select-dot aria-hidden="true"></span>
-                          <span id="suggestion-tier-value" data-select-label>None (Free User)</span>
-                        </span>
-                        <svg
-                          class="select-chevron"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          stroke-width="2.2"
-                          stroke-linecap="round"
-                          stroke-linejoin="round"
-                          aria-hidden="true"
-                        >
-                          <polyline points="6 9 12 15 18 9" />
-                        </svg>
-                      </button>
-
-                      <ul
-                        class="studio-select-menu"
-                        role="listbox"
-                        aria-labelledby="suggestion-tier-label"
-                        hidden
-                        data-select-menu
-                      >
-                        <li role="option" aria-selected="true" class="studio-select-option is-selected" data-value="None (Free User)" data-tone="neutral" tabindex="-1">
-                          <span class="studio-select-left">
-                            <span class="select-dot select-dot-neutral" aria-hidden="true"></span>
-                            <span>None (Free User)</span>
-                          </span>
-                          <span class="select-check" aria-hidden="true">✓</span>
-                        </li>
-                        <li role="option" aria-selected="false" class="studio-select-option" data-value="Silver ($24/mo)" data-tone="cyan" tabindex="-1">
-                          <span class="studio-select-left">
-                            <span class="select-dot select-dot-cyan" aria-hidden="true"></span>
-                            <span>Silver ($24/mo)</span>
-                          </span>
-                          <span class="select-check" aria-hidden="true">✓</span>
-                        </li>
-                        <li role="option" aria-selected="false" class="studio-select-option" data-value="Gold ($50/mo)" data-tone="amber" tabindex="-1">
-                          <span class="studio-select-left">
-                            <span class="select-dot select-dot-amber" aria-hidden="true"></span>
-                            <span>Gold ($50/mo)</span>
-                          </span>
-                          <span class="select-check" aria-hidden="true">✓</span>
-                        </li>
-                        <li role="option" aria-selected="false" class="studio-select-option" data-value="Platinum ($100/mo)" data-tone="neutral" tabindex="-1">
-                          <span class="studio-select-left">
-                            <span class="select-dot select-dot-neutral" aria-hidden="true"></span>
-                            <span>Platinum ($100/mo)</span>
-                          </span>
-                          <span class="select-check" aria-hidden="true">✓</span>
-                        </li>
-                        <li role="option" aria-selected="false" class="studio-select-option" data-value="Titanium ($250/mo)" data-tone="cyan" tabindex="-1">
-                          <span class="studio-select-left">
-                            <span class="select-dot select-dot-cyan" aria-hidden="true"></span>
-                            <span>Titanium ($250/mo)</span>
-                          </span>
-                          <span class="select-check" aria-hidden="true">✓</span>
-                        </li>
-                        <li role="option" aria-selected="false" class="studio-select-option" data-value="Diamond ($500/mo)" data-tone="purple" tabindex="-1">
-                          <span class="studio-select-left">
-                            <span class="select-dot select-dot-purple" aria-hidden="true"></span>
-                            <span>Diamond ($500/mo)</span>
-                          </span>
-                          <span class="select-check" aria-hidden="true">✓</span>
-                        </li>
-                      </ul>
-                    </div>
-                  </div>
-
-                  <div class="form-field">
-                    <label for="suggestion-email" class="form-label">
-                      Supporter Email <span class="mono-muted">(for verification)</span>
-                    </label>
-                    <input
-                      id="suggestion-email"
-                      name="supporter_email"
-                      type="email"
-                      maxlength="120"
-                      placeholder="Paystack email (Silver+)"
-                      class="form-input"
-                    />
-                  </div>
+                <div class="form-field">
+                  <label for="suggestion-email" class="form-label">
+                    Email <span class="mono-muted">(optional · Silver+ supporters get priority)</span>
+                  </label>
+                  <input
+                    id="suggestion-email"
+                    name="email"
+                    type="email"
+                    maxlength="120"
+                    placeholder="Email"
+                    class="form-input"
+                  />
                 </div>
 
                 <div class="form-footer">

@@ -477,11 +477,7 @@ function initSuggestionForm() {
     const title = String(data.get('title') || '').trim();
     const category = String(data.get('category') || 'Study Mode').trim();
     const details = String(data.get('details') || '').trim();
-    const supporterTier = String(
-      data.get('supporter_tier') || 'None (Free User)'
-    ).trim();
-    const supporterEmail = String(data.get('supporter_email') || '').trim();
-    const isPriority = supporterTier !== 'None (Free User)';
+    const email = String(data.get('email') || '').trim();
     if (!title) {
       titleInput?.classList.add('is-invalid');
       titleInput?.setAttribute('aria-invalid', 'true');
@@ -499,9 +495,6 @@ function initSuggestionForm() {
         statusEl.textContent = 'Sending suggestion...';
       }
       try {
-        const subjectPrefix = isPriority
-          ? `[PRIORITY: ${supporterTier} | ${category}]`
-          : `[Anilyze Suggestion | ${category}]`;
         const res = await fetch(SUGGESTIONS_ENDPOINT, {
           method: 'POST',
           headers: {
@@ -509,12 +502,11 @@ function initSuggestionForm() {
             'Content-Type': 'application/json',
           },
           body: JSON.stringify({
-            subject: `${subjectPrefix} ${title}`,
+            subject: `[Anilyze Suggestion | ${category}] ${title}`,
             category,
             title,
             details,
-            supporter_tier: supporterTier,
-            supporter_email: supporterEmail || 'Not provided',
+            email: email || 'Not provided',
           }),
         });
         if (!res.ok) throw new Error('Request failed');
@@ -539,9 +531,7 @@ function initSuggestionForm() {
         });
         if (statusEl) {
           statusEl.className = 'form-status mono-muted is-success';
-          statusEl.textContent = isPriority
-            ? `Thanks! Your priority ${supporterTier} suggestion has been sent.`
-            : 'Thanks! Your suggestion has been sent.';
+          statusEl.textContent = 'Thanks! Your suggestion has been sent.';
         }
       } catch {
         if (statusEl) {
