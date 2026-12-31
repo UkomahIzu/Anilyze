@@ -1852,6 +1852,72 @@ summary:focus-visible {
   border-color: rgba(217, 119, 66, 0.45);
 }
 
+.supporter-pill-link:hover {
+  border-color: var(--primary);
+}
+
+/* Studio Logo Showcase Cards for Titanium & Diamond */
+.supporter-card-studio {
+  padding: 22px 24px;
+  border-radius: var(--radius-lg);
+  background-color: var(--surface-container);
+  border: 1px solid var(--outline-variant);
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 14px;
+  min-width: 220px;
+  transition: border-color var(--ease-state), transform 160ms ease-out,
+    background-color var(--ease-state);
+}
+
+.supporter-card-studio:hover {
+  transform: translateY(-3px);
+  background-color: var(--surface-high);
+}
+
+.supporter-card-studio.supporter-pill-titanium {
+  border-color: rgba(56, 189, 248, 0.45);
+  min-width: 230px;
+}
+
+.supporter-card-studio.supporter-pill-diamond {
+  padding: 28px 32px;
+  min-width: 280px;
+  border-color: rgba(167, 139, 250, 0.55);
+}
+
+.supporter-studio-logo {
+  width: 84px;
+  height: 84px;
+  border-radius: 14px;
+  object-fit: contain;
+  background-color: var(--surface-lowest);
+  border: 1px solid var(--outline-variant);
+  padding: 8px;
+  flex-shrink: 0;
+}
+
+.supporter-card-studio.supporter-pill-diamond .supporter-studio-logo {
+  width: 112px;
+  height: 112px;
+  border-radius: 16px;
+  padding: 10px;
+}
+
+.supporter-card-studio.supporter-pill-diamond .supporter-name {
+  font-size: 18px;
+}
+
+.supporter-studio-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+
 .supporter-name {
   font-family: var(--font-display);
   font-size: 15px;

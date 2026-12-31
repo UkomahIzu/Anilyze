@@ -1,0 +1,868 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Anilyze Supporter Badge Maker (Local Tool)</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@500;600&family=Outfit:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      body {
+        min-height: 100vh;
+        background: #101114;
+        color: #e3e2e6;
+        font-family: 'Outfit', system-ui, -apple-system, sans-serif;
+        padding: 28px;
+      }
+      .wrap {
+        max-width: 1140px;
+        margin: 0 auto;
+        display: grid;
+        grid-template-columns: 370px 1fr;
+        gap: 28px;
+        align-items: start;
+      }
+      @media (max-width: 920px) {
+        .wrap { grid-template-columns: 1fr; }
+      }
+      .panel {
+        background: #1a1b1f;
+        border: 1px solid #2f3033;
+        border-radius: 14px;
+        padding: 22px;
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+      }
+      h1 {
+        font-size: 20px;
+        font-weight: 700;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .sub {
+        font-size: 13px;
+        color: #9ca0ad;
+        line-height: 1.5;
+        margin-top: 4px;
+      }
+      .field {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      label, .field-label {
+        font-size: 12.5px;
+        font-weight: 600;
+        color: #d4d6de;
+      }
+      input {
+        width: 100%;
+        height: 42px;
+        padding: 0 12px;
+        border-radius: 8px;
+        background: #101114;
+        border: 1px solid #2f3033;
+        color: #f3f4f6;
+        font-family: inherit;
+        font-size: 14px;
+        outline: none;
+        transition: border-color 140ms ease, box-shadow 140ms ease;
+      }
+      input:focus {
+        border-color: #f59e0b;
+        box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.14);
+      }
+
+      /* Custom Dark Studio Dropdown */
+      .studio-select {
+        position: relative;
+      }
+      .studio-select-trigger {
+        width: 100%;
+        height: 44px;
+        padding: 0 12px;
+        border-radius: 8px;
+        background: #101114;
+        border: 1px solid #2f3033;
+        color: #f3f4f6;
+        font-family: inherit;
+        font-size: 14px;
+        font-weight: 500;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        cursor: pointer;
+        transition: border-color 140ms ease, background 140ms ease, box-shadow 140ms ease;
+      }
+      .studio-select-trigger:hover {
+        border-color: #4b4e57;
+        background: #14161b;
+      }
+      .studio-select-trigger[aria-expanded='true'] {
+        border-color: #f59e0b;
+        box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.15);
+      }
+      .select-left {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        min-width: 0;
+        overflow: hidden;
+      }
+      .select-thumb {
+        width: 24px;
+        height: 24px;
+        object-fit: contain;
+        flex-shrink: 0;
+      }
+      .select-label {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .select-price {
+        font-family: 'Geist Mono', monospace;
+        font-size: 11.5px;
+        color: #8f95a6;
+        margin-left: auto;
+        padding-right: 6px;
+        flex-shrink: 0;
+      }
+      .select-chevron {
+        width: 15px;
+        height: 15px;
+        color: #8f95a6;
+        flex-shrink: 0;
+        transition: transform 180ms ease, color 140ms ease;
+      }
+      .studio-select-trigger[aria-expanded='true'] .select-chevron {
+        transform: rotate(180deg);
+        color: #f59e0b;
+      }
+      .studio-select-menu {
+        position: absolute;
+        top: calc(100% + 6px);
+        left: 0;
+        right: 0;
+        z-index: 50;
+        list-style: none;
+        padding: 6px;
+        border-radius: 12px;
+        background: rgba(24, 25, 30, 0.98);
+        backdrop-filter: blur(12px);
+        border: 1px solid rgba(245, 158, 11, 0.35);
+        box-shadow: 0 22px 48px rgba(0, 0, 0, 0.65);
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+      .studio-select-menu[hidden] { display: none; }
+      .studio-select-option {
+        padding: 8px 10px;
+        border-radius: 8px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        font-size: 13.5px;
+        font-weight: 500;
+        color: #b7bcc9;
+        cursor: pointer;
+        transition: background 120ms ease, color 120ms ease;
+      }
+      .studio-select-option:hover,
+      .studio-select-option:focus-visible {
+        background: #252730;
+        color: #ffffff;
+        outline: none;
+      }
+      .studio-select-option.is-selected {
+        background: rgba(245, 158, 11, 0.14);
+        color: #ffffff;
+        font-weight: 600;
+      }
+      .select-check {
+        font-size: 12px;
+        color: #f59e0b;
+        opacity: 0;
+      }
+      .studio-select-option.is-selected .select-check { opacity: 1; }
+
+      .btn-row {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        padding-top: 4px;
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        padding: 11px 16px;
+        border-radius: 8px;
+        font-family: inherit;
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+        border: 1px solid transparent;
+        text-decoration: none;
+        transition: filter 120ms ease, background 120ms ease, border-color 120ms ease;
+      }
+      .btn-primary {
+        background: #f59e0b;
+        color: #16171a;
+      }
+      .btn-primary:hover { filter: brightness(1.08); }
+      .btn-secondary {
+        background: #24262c;
+        color: #e3e2e6;
+        border-color: #363841;
+      }
+      .btn-secondary:hover { border-color: #f59e0b; }
+      .btn-gmail {
+        background: rgba(56, 189, 248, 0.12);
+        color: #7dd3fc;
+        border-color: rgba(56, 189, 248, 0.35);
+      }
+      .btn-gmail:hover {
+        background: rgba(56, 189, 248, 0.2);
+        border-color: #38bdf8;
+      }
+      .preview-card {
+        background: #16171a;
+        border: 1px solid #2f3033;
+        border-radius: 14px;
+        padding: 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+      }
+      .preview-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 13px;
+        color: #9ca0ad;
+      }
+      canvas {
+        width: 100%;
+        height: auto;
+        border-radius: 12px;
+        display: block;
+        background: #101114;
+        box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+      }
+      .email-box {
+        background: #101114;
+        border: 1px solid #2f3033;
+        border-radius: 10px;
+        padding: 14px;
+        font-size: 13px;
+        line-height: 1.55;
+        color: #c7cad4;
+        white-space: pre-wrap;
+      }
+      .toast {
+        font-size: 12.5px;
+        color: #34d399;
+        min-height: 18px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <div class="panel">
+        <div>
+          <h1>Anilyze Badge Maker</h1>
+          <p class="sub">
+            Generate a personalized Supporter Badge PNG and open a pre-filled
+            Gmail draft in one click.
+          </p>
+        </div>
+
+        <div class="field">
+          <span class="field-label" id="tier-label">Supporter Tier</span>
+          <div class="studio-select" id="tier-select">
+            <button
+              type="button"
+              class="studio-select-trigger"
+              aria-haspopup="listbox"
+              aria-expanded="false"
+              aria-labelledby="tier-label tier-current-label"
+              id="tier-trigger"
+            >
+              <span class="select-left">
+                <img src="" alt="" class="select-thumb" id="tier-current-thumb" />
+                <span class="select-label" id="tier-current-label">Gold</span>
+              </span>
+              <span class="select-price" id="tier-current-price">$50/mo</span>
+              <svg class="select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="6 9 12 15 18 9" />
+              </svg>
+            </button>
+            <ul class="studio-select-menu" role="listbox" aria-labelledby="tier-label" hidden id="tier-menu"></ul>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="name">Supporter Name / Studio</label>
+          <input id="name" type="text" value="Alex Rivera" maxlength="40" placeholder="e.g. Alex Rivera" />
+        </div>
+
+        <div class="field">
+          <label for="email">Supporter Email (from Paystack)</label>
+          <input id="email" type="email" placeholder="supporter@example.com" />
+        </div>
+
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary" id="download-btn">
+            Download Badge PNG (1200 × 630)
+          </button>
+          <a href="#" target="_blank" rel="noopener noreferrer" class="btn btn-gmail" id="gmail-btn">
+            Open Pre-Filled Gmail Draft
+          </a>
+          <button type="button" class="btn btn-secondary" id="copy-email-btn">
+            Copy Thank-You Email Text
+          </button>
+        </div>
+        <div class="toast" id="toast"></div>
+      </div>
+
+      <div class="preview-card">
+        <div class="preview-head">
+          <span>Live Badge Preview</span>
+          <span style="font-family: 'Geist Mono', monospace">1200 × 630 PNG</span>
+        </div>
+        <canvas id="badge-canvas" width="1200" height="630"></canvas>
+        <div>
+          <label style="display: block; margin-bottom: 6px;">Thank-You Email Preview</label>
+          <div class="email-box" id="email-preview"></div>
+        </div>
+      </div>
+    </div>
+
+    <script src="./badge-assets.js"></script>
+    <script>
+      const TIERS = [
+        {
+          key: 'diamond',
+          label: 'Diamond',
+          price: '$500/mo',
+          title: 'DIAMOND FOUNDING PARTNER',
+          short: 'Diamond Founding Partner',
+          accent: '#ddd6fe',
+          accent2: '#67e8f9',
+          glow: 'rgba(167, 139, 250, 0.36)',
+          glow2: 'rgba(56, 189, 248, 0.24)',
+          border: 'rgba(196, 181, 253, 0.72)',
+          prestige: 3,
+        },
+        {
+          key: 'titanium',
+          label: 'Titanium',
+          price: '$250/mo',
+          title: 'TITANIUM STUDIO PARTNER',
+          short: 'Titanium Studio Partner',
+          accent: '#7dd3fc',
+          accent2: '#cbd5e1',
+          glow: 'rgba(56, 189, 248, 0.30)',
+          glow2: 'rgba(148, 163, 184, 0.22)',
+          border: 'rgba(125, 211, 252, 0.62)',
+          prestige: 2,
+        },
+        {
+          key: 'platinum',
+          label: 'Platinum',
+          price: '$100/mo',
+          title: 'PLATINUM STUDIO PATRON',
+          short: 'Platinum Studio Patron',
+          accent: '#f1f5f9',
+          accent2: '#cbd5e1',
+          glow: 'rgba(241, 245, 249, 0.24)',
+          glow2: 'rgba(254, 243, 199, 0.14)',
+          border: 'rgba(226, 232, 240, 0.62)',
+          prestige: 1,
+        },
+        {
+          key: 'gold',
+          label: 'Gold',
+          price: '$50/mo',
+          title: 'GOLD SUPPORTER',
+          short: 'Gold Supporter',
+          accent: '#f59e0b',
+          accent2: '#fbbf24',
+          glow: 'rgba(245, 158, 11, 0.26)',
+          border: 'rgba(245, 158, 11, 0.56)',
+          prestige: 0,
+        },
+        {
+          key: 'silver',
+          label: 'Silver',
+          price: '$24/mo',
+          title: 'SILVER SUPPORTER',
+          short: 'Silver Supporter',
+          accent: '#38bdf8',
+          accent2: '#cbd5e1',
+          glow: 'rgba(56, 189, 248, 0.22)',
+          border: 'rgba(56, 189, 248, 0.5)',
+          prestige: 0,
+        },
+        {
+          key: 'bronze',
+          label: 'Bronze',
+          price: '$12/mo',
+          title: 'BRONZE SUPPORTER',
+          short: 'Bronze Supporter',
+          accent: '#e08e5a',
+          accent2: '#b45309',
+          glow: 'rgba(224, 142, 90, 0.22)',
+          border: 'rgba(224, 142, 90, 0.5)',
+          prestige: 0,
+        },
+        {
+          key: 'supporter',
+          label: 'Supporter',
+          price: '$5/mo',
+          title: 'COMMUNITY SUPPORTER',
+          short: 'Community Supporter',
+          accent: '#93c5fd',
+          accent2: '#64748b',
+          glow: 'rgba(147, 197, 253, 0.2)',
+          border: 'rgba(148, 163, 184, 0.45)',
+          prestige: 0,
+        },
+        {
+          key: 'onetime',
+          label: 'One-Time Donor',
+          price: 'Once',
+          title: 'COMMUNITY DONOR',
+          short: 'Community Donor',
+          accent: '#f59e0b',
+          accent2: '#ea580c',
+          glow: 'rgba(245, 158, 11, 0.24)',
+          border: 'rgba(245, 158, 11, 0.5)',
+          prestige: 0,
+        },
+      ];
+
+      let selectedTierKey = 'gold';
+      const canvas = document.getElementById('badge-canvas');
+      const ctx = canvas.getContext('2d');
+      const nameEl = document.getElementById('name');
+      const emailEl = document.getElementById('email');
+      const emailPreviewEl = document.getElementById('email-preview');
+      const gmailBtn = document.getElementById('gmail-btn');
+      const toastEl = document.getElementById('toast');
+
+      const selectRoot = document.getElementById('tier-select');
+      const tierTrigger = document.getElementById('tier-trigger');
+      const tierMenu = document.getElementById('tier-menu');
+      const tierCurrentThumb = document.getElementById('tier-current-thumb');
+      const tierCurrentLabel = document.getElementById('tier-current-label');
+      const tierCurrentPrice = document.getElementById('tier-current-price');
+
+      const loadedImages = {};
+      function preloadImages() {
+        const assets = window.ANILYZE_BADGE_ASSETS || {};
+        return Promise.all(
+          Object.entries(assets).map(([key, src]) =>
+            new Promise((resolve) => {
+              const img = new Image();
+              img.onload = () => { loadedImages[key] = img; resolve(); };
+              img.onerror = () => resolve();
+              img.src = src;
+            })
+          )
+        );
+      }
+
+      function buildDropdown() {
+        const assets = window.ANILYZE_BADGE_ASSETS || {};
+        tierMenu.innerHTML = '';
+        TIERS.forEach((t) => {
+          const li = document.createElement('li');
+          li.setAttribute('role', 'option');
+          li.setAttribute('tabindex', '-1');
+          li.dataset.key = t.key;
+          li.className = 'studio-select-option' + (t.key === selectedTierKey ? ' is-selected' : '');
+          li.setAttribute('aria-selected', String(t.key === selectedTierKey));
+          li.innerHTML = `
+            <span class="select-left">
+              <img src="${assets[t.key] || ''}" alt="" class="select-thumb" />
+              <span>${t.label}</span>
+            </span>
+            <span class="select-price">${t.price}</span>
+            <span class="select-check" aria-hidden="true">✓</span>
+          `;
+          li.addEventListener('click', () => {
+            selectTier(t.key);
+            closeMenu();
+            tierTrigger.focus();
+          });
+          tierMenu.appendChild(li);
+        });
+        syncTriggerUI();
+      }
+
+      function syncTriggerUI() {
+        const t = TIERS.find((x) => x.key === selectedTierKey) || TIERS[3];
+        const assets = window.ANILYZE_BADGE_ASSETS || {};
+        tierCurrentThumb.src = assets[t.key] || '';
+        tierCurrentLabel.textContent = t.label;
+        tierCurrentPrice.textContent = t.price;
+        tierMenu.querySelectorAll('.studio-select-option').forEach((opt) => {
+          const active = opt.dataset.key === selectedTierKey;
+          opt.classList.toggle('is-selected', active);
+          opt.setAttribute('aria-selected', String(active));
+        });
+      }
+
+      function selectTier(key) {
+        selectedTierKey = key;
+        syncTriggerUI();
+        drawBadge();
+      }
+
+      function closeMenu() {
+        tierMenu.hidden = true;
+        tierTrigger.setAttribute('aria-expanded', 'false');
+      }
+
+      function openMenu() {
+        tierMenu.hidden = false;
+        tierTrigger.setAttribute('aria-expanded', 'true');
+      }
+
+      tierTrigger.addEventListener('click', () => {
+        if (tierMenu.hidden) openMenu();
+        else closeMenu();
+      });
+
+      document.addEventListener('pointerdown', (e) => {
+        if (!tierMenu.hidden && !selectRoot.contains(e.target)) closeMenu();
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && !tierMenu.hidden) {
+          closeMenu();
+          tierTrigger.focus();
+        }
+      });
+
+      function roundRect(ctx, x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + w, y, x + w, y + h, r);
+        ctx.arcTo(x + w, y + h, x, y + h, r);
+        ctx.arcTo(x, y + h, x, y, r);
+        ctx.arcTo(x, y, x + w, y, r);
+        ctx.closePath();
+      }
+
+      function drawCornerBrackets(ctx, x, y, w, h, len, color) {
+        ctx.save();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        // Top-left
+        ctx.moveTo(x, y + len); ctx.lineTo(x, y); ctx.lineTo(x + len, y);
+        // Top-right
+        ctx.moveTo(x + w - len, y); ctx.lineTo(x + w, y); ctx.lineTo(x + w, y + len);
+        // Bottom-left
+        ctx.moveTo(x, y + h - len); ctx.lineTo(x, y + h); ctx.lineTo(x + len, y + h);
+        // Bottom-right
+        ctx.moveTo(x + w - len, y + h); ctx.lineTo(x + w, y + h); ctx.lineTo(x + w, y + h - len);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawKeyframeDiamond(ctx, cx, cy, r, color) {
+        ctx.save();
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - r);
+        ctx.lineTo(cx + r, cy);
+        ctx.lineTo(cx, cy + r);
+        ctx.lineTo(cx - r, cy);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function drawBadge() {
+        const meta = TIERS.find((x) => x.key === selectedTierKey) || TIERS[3];
+        const name = (nameEl.value || 'Supporter Name').trim();
+        const W = canvas.width;
+        const H = canvas.height;
+        const prestige = meta.prestige || 0;
+        const year = new Date().getFullYear();
+
+        ctx.clearRect(0, 0, W, H);
+
+        // 1. Clean Matte Architectural Base (no neon gradients)
+        const baseColors = {
+          0: '#15161a', // Supporter - Gold
+          1: '#17181d', // Platinum
+          2: '#121419', // Titanium
+          3: '#0c0d11', // Diamond (deep obsidian)
+        };
+        const stageColors = {
+          0: '#101114',
+          1: '#1d1f26',
+          2: '#181b22',
+          3: '#13151c',
+        };
+
+        ctx.fillStyle = baseColors[prestige];
+        roundRect(ctx, 0, 0, W, H, 24);
+        ctx.fill();
+
+        // Clip inside rounded card
+        ctx.save();
+        roundRect(ctx, 0, 0, W, H, 24);
+        ctx.clip();
+
+        // Left architectural badge stage (clean two-tone split)
+        const splitX = 468;
+        ctx.fillStyle = stageColors[prestige];
+        ctx.fillRect(0, 0, splitX, H);
+
+        // Subtle fine studio dot grid ONLY on the left badge stage (like Anilyze's canvas)
+        ctx.fillStyle = prestige === 3 ? 'rgba(255, 255, 255, 0.065)' : 'rgba(255, 255, 255, 0.045)';
+        for (let x = 24; x < splitX; x += 24) {
+          for (let y = 24; y < H; y += 24) {
+            ctx.beginPath();
+            ctx.arc(x, y, 1.1, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        // Subtle machined horizontal hairlines on Titanium & Diamond left stage
+        if (prestige >= 2) {
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.025)';
+          ctx.lineWidth = 1;
+          for (let y = 12; y < H; y += 8) {
+            ctx.beginPath();
+            ctx.moveTo(0, y);
+            ctx.lineTo(splitX, y);
+            ctx.stroke();
+          }
+        }
+
+        // Whisper-soft realistic architectural sheen on Platinum+ (barely-there 3.5% light band)
+        if (prestige >= 1) {
+          const sheen = ctx.createLinearGradient(0, 0, W, H);
+          sheen.addColorStop(0, 'rgba(255, 255, 255, 0.04)');
+          sheen.addColorStop(0.35, 'rgba(255, 255, 255, 0)');
+          sheen.addColorStop(0.68, 'rgba(255, 255, 255, 0.025)');
+          sheen.addColorStop(1, 'rgba(255, 255, 255, 0)');
+          ctx.fillStyle = sheen;
+          ctx.fillRect(0, 0, W, H);
+        }
+
+        // Thin vertical architectural divider between left stage and right info
+        ctx.strokeStyle = prestige >= 1 ? 'rgba(255, 255, 255, 0.11)' : 'rgba(255, 255, 255, 0.07)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(splitX, 0);
+        ctx.lineTo(splitX, H);
+        ctx.stroke();
+
+        // Subtle top-left accent strip (crisp 3px bar on left edge)
+        ctx.fillStyle = meta.accent;
+        ctx.fillRect(0, 0, 4, H);
+
+        ctx.restore();
+
+        // Outer crisp 1.5px frame
+        ctx.strokeStyle = prestige >= 1 ? 'rgba(255, 255, 255, 0.16)' : 'rgba(255, 255, 255, 0.09)';
+        ctx.lineWidth = 1.5;
+        roundRect(ctx, 1, 1, W - 2, H - 2, 24);
+        ctx.stroke();
+
+        // Platinum+ inner architectural hairline + animation field-guide corner brackets
+        if (prestige >= 1) {
+          const bracketColor =
+            prestige === 3
+              ? 'rgba(221, 214, 254, 0.55)'
+              : prestige === 2
+              ? 'rgba(148, 163, 184, 0.5)'
+              : 'rgba(226, 232, 240, 0.4)';
+          drawCornerBrackets(ctx, 26, 26, splitX - 52, H - 52, 16, bracketColor);
+        }
+        if (prestige >= 2) {
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.07)';
+          ctx.lineWidth = 1;
+          roundRect(ctx, 14, 14, W - 28, H - 28, 16);
+          ctx.stroke();
+        }
+
+        // Left Stage: Real 3D Metallic Tier Cube with clean soft contact shadow
+        const badgeImg = loadedImages[meta.key];
+        if (badgeImg) {
+          ctx.save();
+          ctx.shadowColor = 'rgba(0, 0, 0, 0.65)';
+          ctx.shadowBlur = 28;
+          ctx.shadowOffsetY = 16;
+          ctx.drawImage(badgeImg, 74, 140, 320, 320);
+          ctx.restore();
+        }
+
+        // Left Stage Bottom Label
+        ctx.fillStyle = '#6c7180';
+        ctx.font = '500 12px "Geist Mono", monospace';
+        ctx.textBaseline = 'middle';
+        ctx.textAlign = 'center';
+        ctx.fillText(meta.label.toUpperCase() + ' TIER', splitX / 2, H - 46);
+        ctx.textAlign = 'left';
+
+        // Right Column: Swiss / Editorial Studio Typography
+        const rx = splitX + 58;
+        const rightEdge = W - 58;
+
+        // Top Brand Row
+        const logoImg = loadedImages.logo;
+        if (logoImg) {
+          ctx.drawImage(logoImg, rx, 58, 28, 28);
+        }
+        ctx.fillStyle = '#e3e2e6';
+        ctx.font = '600 22px "Outfit", sans-serif';
+        ctx.fillText('Anilyze', rx + 38, 73);
+
+        ctx.fillStyle = '#6c7180';
+        ctx.font = '500 13px "Geist Mono", monospace';
+        ctx.textAlign = 'right';
+        ctx.fillText(`DEVELOPMENT FUND · ${year}`, rightEdge, 73);
+        ctx.textAlign = 'left';
+
+        // Crisp hairline below header
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(rx, 114);
+        ctx.lineTo(rightEdge, 114);
+        ctx.stroke();
+
+        // Tier Eyebrow with crisp Anilyze keyframe diamond marker
+        drawKeyframeDiamond(ctx, rx + 6, 198, 5.5, meta.accent);
+        ctx.fillStyle = meta.accent;
+        ctx.font = '600 14px "Geist Mono", monospace';
+        ctx.fillText(meta.title, rx + 22, 199);
+
+        // Supporter Name (clean, bold, generous breathing room)
+        let nameSize = 68;
+        ctx.font = `700 ${nameSize}px "Outfit", sans-serif`;
+        const maxTextW = rightEdge - rx;
+        while (ctx.measureText(name).width > maxTextW && nameSize > 32) {
+          nameSize -= 2;
+          ctx.font = `700 ${nameSize}px "Outfit", sans-serif`;
+        }
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(name, rx, 276);
+
+        // Clean 1-line description under name
+        ctx.fillStyle = '#8b90a0';
+        ctx.font = '400 18px "Outfit", sans-serif';
+        ctx.fillText(
+          'Supporting free, offline animation study tools for artists.',
+          rx,
+          342
+        );
+
+        // Bottom Architectural Metadata Strip (like a real numbered studio pass)
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(rx, 468);
+        ctx.lineTo(rightEdge, 468);
+        ctx.stroke();
+
+        const cols = [
+          { k: 'TIER', v: meta.label },
+          { k: 'STATUS', v: meta.key === 'onetime' ? 'Verified Donor' : 'Active Member' },
+          { k: 'EDITION', v: String(year) },
+        ];
+        const colW = (rightEdge - rx) / 3;
+        cols.forEach((c, i) => {
+          const cx = rx + i * colW;
+          ctx.fillStyle = '#6c7180';
+          ctx.font = '500 12px "Geist Mono", monospace';
+          ctx.fillText(c.k, cx, 506);
+
+          ctx.fillStyle = i === 0 ? meta.accent : '#d8dbe4';
+          ctx.font = '600 17px "Outfit", sans-serif';
+          ctx.fillText(c.v, cx, 536);
+        });
+
+        updateEmailText(name, meta.short);
+      }
+
+      function updateEmailText(name, tierShort) {
+        const tierKey = selectedTierKey;
+        const subject = `Your Anilyze ${tierShort} Badge!`;
+
+        let tierExtra = '';
+        if (tierKey === 'bronze') {
+          tierExtra =
+            `\n\nAs a Bronze Supporter, feel free to reply to this email with your Role or Title (e.g. "3D Animator") if you'd like it shown next to your name on the Supporters Wall.`;
+        } else if (tierKey === 'silver' || tierKey === 'gold' || tierKey === 'platinum') {
+          tierExtra =
+            `\n\nAs a ${tierShort}, feel free to reply to this email with your Role/Title and a Portfolio or Social link if you'd like your name on the Supporters Wall to be clickable. You can also enter this email in the website's Suggestions box anytime for priority feedback.`;
+        } else if (tierKey === 'titanium') {
+          tierExtra =
+            `\n\nAs a Titanium Studio Partner, please reply to this email with your Studio Logo (transparent PNG) and website link so we can feature your studio on the Supporters page. You can also use this email in the website's Suggestions box for high-priority workflow input.`;
+        } else if (tierKey === 'diamond') {
+          tierExtra =
+            `\n\nAs a Diamond Founding Partner, please reply to this email with your Studio Logo (transparent PNG) and website link so we can feature your studio at the top of the Supporters page and inside Anilyze's About screen.`;
+        }
+
+        const body = `Hi ${name},\n\nThank you so much for supporting Anilyze as a ${tierShort}! Your support helps keep Anilyze free and offline for animators everywhere.\n\nAttached is your personalized Anilyze ${tierShort} badge — feel free to share it on your portfolio, ArtStation, GitHub, or socials.${tierExtra}\n\nThank you again for backing the project!\n\nBest,\nAnilyze, Animura`;
+        emailPreviewEl.textContent = `Subject: ${subject}\n\n${body}`;
+
+        const to = (emailEl.value || '').trim();
+        gmailBtn.href = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(to)}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+      }
+
+      document.getElementById('download-btn').addEventListener('click', () => {
+        const slug = (nameEl.value || 'supporter')
+          .trim()
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-|-$/g, '');
+        const link = document.createElement('a');
+        link.download = `anilyze-${selectedTierKey}-${slug || 'badge'}.png`;
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+        toastEl.textContent = 'Downloaded PNG badge!';
+        setTimeout(() => (toastEl.textContent = ''), 2500);
+      });
+
+      document.getElementById('copy-email-btn').addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(emailPreviewEl.textContent);
+          toastEl.textContent = 'Copied thank-you email text!';
+          setTimeout(() => (toastEl.textContent = ''), 2500);
+        } catch {
+          toastEl.textContent = 'Select and copy the email preview box manually.';
+        }
+      });
+
+      [nameEl, emailEl].forEach((el) => el.addEventListener('input', drawBadge));
+
+      Promise.all([preloadImages(), document.fonts ? document.fonts.ready : Promise.resolve()])
+        .then(() => {
+          buildDropdown();
+          drawBadge();
+        });
+    </script>
+  </body>
+</html>
