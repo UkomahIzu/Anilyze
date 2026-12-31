@@ -2106,14 +2106,27 @@ summary:focus-visible {
   color: var(--outline);
 }
 
-.footer-links a {
+.footer-links a,
+.footer-link-btn {
   font-size: 13px;
   color: var(--on-surface-muted);
   transition: color var(--ease-state);
 }
 
-.footer-links a:hover {
+.footer-links a:hover,
+.footer-link-btn:hover {
   color: var(--primary);
+}
+
+.contact-email-box {
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background-color: var(--surface-lowest);
+  border: 1px solid var(--outline-variant);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
 }
 
 .footer-credit {

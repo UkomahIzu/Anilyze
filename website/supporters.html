@@ -385,7 +385,9 @@
           <div class="footer-links">
             <a href="./index.html">Home</a>
             <a href="./index.html#donate">Donate</a>
-            <a href="mailto:animura7274@gmail.com">Contact</a>
+            <button type="button" class="footer-link-btn" data-contact-open>
+              Contact
+            </button>
             <a
               href="https://github.com/Animura7274/Anilyze_Animation-study-app/releases"
               target="_blank"
@@ -397,6 +399,42 @@
         </div>
       </footer>
     </div>
+
+    <!-- Native Contact Dialog -->
+    <dialog id="contact-dialog" class="studio-dialog" closedby="any">
+      <div class="dialog-card">
+        <div class="dialog-head">
+          <h3 class="card-title">Contact Anilyze</h3>
+          <button
+            type="button"
+            class="dialog-close"
+            data-close-contact
+            aria-label="Close contact dialog"
+          >
+            ✕
+          </button>
+        </div>
+        <p class="card-body">
+          Reach out for studio sponsorships, press, or general questions:
+        </p>
+        <div class="contact-email-box">
+          <code class="mono-text">animura7274@gmail.com</code>
+          <button type="button" class="btn btn-secondary btn-sm" data-copy-contact>
+            Copy Email
+          </button>
+        </div>
+        <div class="dialog-actions">
+          <a
+            href="https://mail.google.com/mail/?view=cm&amp;fs=1&amp;to=animura7274@gmail.com&amp;su=Anilyze%20Inquiry"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="btn btn-primary btn-sm"
+          >
+            Open in Gmail
+          </a>
+        </div>
+      </div>
+    </dialog>
 
     <button
       type="button"

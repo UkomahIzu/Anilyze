@@ -695,10 +695,47 @@ function initScrollEdgeButton() {
   updateState();
 }
 
+// Contact Modal Dialog (Copy Email + Open in Gmail — works even without a default desktop mail app)
+function initContactDialog() {
+  const dialog = document.getElementById('contact-dialog');
+  const openBtns = document.querySelectorAll('[data-contact-open]');
+  const closeBtn = document.querySelector('[data-close-contact]');
+  const copyBtn = document.querySelector('[data-copy-contact]');
+  if (!dialog || openBtns.length === 0) return;
+
+  const close = () => {
+    if (typeof dialog.close === 'function') dialog.close();
+  };
+
+  openBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (typeof dialog.showModal === 'function') dialog.showModal();
+    });
+  });
+
+  closeBtn?.addEventListener('click', close);
+  dialog.addEventListener('click', (e) => {
+    if (e.target === dialog) close();
+  });
+
+  copyBtn?.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText('animura7274@gmail.com');
+      copyBtn.textContent = 'Copied!';
+      setTimeout(() => {
+        copyBtn.textContent = 'Copy Email';
+      }, 2000);
+    } catch {
+      copyBtn.textContent = 'animura7274@gmail.com';
+    }
+  });
+}
+
 hydrateLatestRelease();
 initThemeToggle();
 initMobileDrawer();
 initScrollEdgeButton();
+initContactDialog();
 initShowcaseTabs();
 initLightbox();
 initDonationButtons();
