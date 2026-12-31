@@ -80,6 +80,31 @@ contextBridge.exposeInMainWorld('anilyzeAPI', {
   clearMediaCache: () => ipcRenderer.invoke('cache:clear'),
   getAppVersion: () => ipcRenderer.invoke('app:getVersion'),
   checkForUpdates: () => ipcRenderer.invoke('app:checkForUpdates'),
+  downloadAndInstallUpdate: (downloadUrl: string, assetName: string) =>
+    ipcRenderer.invoke('app:downloadAndInstallUpdate', downloadUrl, assetName),
+  cancelUpdateDownload: () => ipcRenderer.invoke('app:cancelUpdateDownload'),
+  onUpdateProgress: (
+    cb: (progress: {
+      phase: 'downloading' | 'launching' | 'error' | 'cancelled';
+      percent: number;
+      downloadedBytes: number;
+      totalBytes: number;
+      error?: string;
+    }) => void
+  ) => {
+    const listener = (
+      _e: Electron.IpcRendererEvent,
+      progress: {
+        phase: 'downloading' | 'launching' | 'error' | 'cancelled';
+        percent: number;
+        downloadedBytes: number;
+        totalBytes: number;
+        error?: string;
+      }
+    ) => cb(progress);
+    ipcRenderer.on('anilyze:update-progress', listener);
+    return () => ipcRenderer.removeListener('anilyze:update-progress', listener);
+  },
   openExternalUrl: (url: string) => ipcRenderer.invoke('app:openExternal', url),
 
   // App Utility — reliable Windows Explorer drag-and-drop file paths

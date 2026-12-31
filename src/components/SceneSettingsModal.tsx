@@ -104,7 +104,17 @@ export const SceneSettingsModal: React.FC = () => {
     currentVersion: string;
     latestVersion?: string;
     releaseUrl?: string;
+    downloadUrl?: string;
+    assetName?: string;
+    assetSize?: number;
     releaseNotes?: string;
+    error?: string;
+  } | null>(null);
+  const [updateProgress, setUpdateProgress] = useState<{
+    phase: 'downloading' | 'launching' | 'error' | 'cancelled';
+    percent: number;
+    downloadedBytes: number;
+    totalBytes: number;
     error?: string;
   } | null>(null);
 
@@ -116,7 +126,35 @@ export const SceneSettingsModal: React.FC = () => {
   useEffect(() => {
     if (!sceneSettingsOpen || activeTab !== 'about') return;
     window.anilyzeAPI.getAppVersion().then(setAppVersion);
-  }, [sceneSettingsOpen, activeTab]);
+    const unsubscribe = window.anilyzeAPI.onUpdateProgress((progress) => {
+      setUpdateProgress(progress);
+      if (progress.phase === 'error' && progress.error) {
+        showToast(progress.error, 'error');
+      } else if (progress.phase === 'cancelled') {
+        showToast('Update download cancelled', 'info');
+      }
+    });
+    return () => unsubscribe();
+  }, [sceneSettingsOpen, activeTab, showToast]);
+
+  const handleInstallUpdate = async () => {
+    if (!updateResult?.downloadUrl || !updateResult?.assetName) {
+      if (updateResult?.releaseUrl) {
+        window.anilyzeAPI.openExternalUrl(updateResult.releaseUrl);
+      }
+      return;
+    }
+    setUpdateProgress({
+      phase: 'downloading',
+      percent: 0,
+      downloadedBytes: 0,
+      totalBytes: updateResult.assetSize || 0,
+    });
+    await window.anilyzeAPI.downloadAndInstallUpdate(
+      updateResult.downloadUrl,
+      updateResult.assetName
+    );
+  };
 
   const handleCheckUpdates = async () => {
     if (checkingUpdates) return;
@@ -888,26 +926,81 @@ export const SceneSettingsModal: React.FC = () => {
                   </div>
 
                   {updateResult && (
-                    <div className="pt-2 border-t border-studio-border text-[11px]">
+                    <div className="pt-2 border-t border-studio-border text-[11px] space-y-2">
                       {updateResult.status === 'update-available' && (
-                        <div className="flex items-center justify-between gap-2 text-studio-accent">
-                          <span className="font-medium">
-                            New version available: v{updateResult.latestVersion}
-                          </span>
-                          {updateResult.releaseUrl && (
-                            <button
-                              onClick={() =>
-                                window.anilyzeAPI.openExternalUrl(
-                                  updateResult.releaseUrl!
-                                )
-                              }
-                              className="flex items-center gap-1 px-2.5 py-1 rounded bg-studio-accent hover:bg-studio-accentHover text-studio-bg font-semibold transition-colors"
-                            >
-                              <Download className="w-3 h-3" />
-                              <span>Download</span>
-                            </button>
+                        <>
+                          <div className="flex items-center justify-between gap-2 text-studio-accent">
+                            <span className="font-medium">
+                              New version available: v{updateResult.latestVersion}
+                              {updateResult.assetSize
+                                ? ` (${(updateResult.assetSize / (1024 * 1024)).toFixed(0)} MB)`
+                                : ''}
+                            </span>
+                            {updateProgress?.phase === 'downloading' ? (
+                              <button
+                                onClick={() => window.anilyzeAPI.cancelUpdateDownload()}
+                                className="px-2.5 py-1 rounded bg-studio-panel hover:bg-studio-elevated border border-studio-border text-studio-muted hover:text-studio-text font-medium transition-colors"
+                              >
+                                Cancel
+                              </button>
+                            ) : updateProgress?.phase === 'launching' ? (
+                              <span className="text-emerald-400 font-medium">
+                                Launching installer...
+                              </span>
+                            ) : (
+                              <button
+                                onClick={handleInstallUpdate}
+                                className="flex items-center gap-1 px-2.5 py-1 rounded bg-studio-accent hover:bg-studio-accentHover text-studio-bg font-semibold transition-colors"
+                              >
+                                <Download className="w-3 h-3" />
+                                <span>
+                                  {updateResult.downloadUrl
+                                    ? 'Update & Install'
+                                    : 'Download'}
+                                </span>
+                              </button>
+                            )}
+                          </div>
+
+                          {(updateProgress?.phase === 'downloading' ||
+                            updateProgress?.phase === 'launching') && (
+                            <div className="space-y-1">
+                              <div className="flex items-center justify-between text-[10px] text-studio-muted font-mono">
+                                <span>
+                                  {updateProgress.phase === 'launching'
+                                    ? 'Download complete — opening installer...'
+                                    : `Downloading v${updateResult.latestVersion}... ${updateProgress.percent}%`}
+                                </span>
+                                {updateProgress.totalBytes > 0 && (
+                                  <span>
+                                    {(
+                                      updateProgress.downloadedBytes /
+                                      (1024 * 1024)
+                                    ).toFixed(1)}{' '}
+                                    /{' '}
+                                    {(
+                                      updateProgress.totalBytes /
+                                      (1024 * 1024)
+                                    ).toFixed(1)}{' '}
+                                    MB
+                                  </span>
+                                )}
+                              </div>
+                              <div className="h-1.5 w-full rounded-full bg-studio-panel overflow-hidden border border-studio-border">
+                                <div
+                                  className="h-full bg-studio-accent transition-all duration-150"
+                                  style={{ width: `${updateProgress.percent}%` }}
+                                />
+                              </div>
+                            </div>
                           )}
-                        </div>
+
+                          {updateProgress?.phase === 'error' && updateProgress.error && (
+                            <div className="text-red-300 text-[10px]">
+                              {updateProgress.error}
+                            </div>
+                          )}
+                        </>
                       )}
                       {updateResult.status === 'up-to-date' && (
                         <div className="flex items-center gap-1.5 text-emerald-400">

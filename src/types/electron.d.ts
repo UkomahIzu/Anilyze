@@ -56,9 +56,26 @@ export interface AnilyzeAPI {
     currentVersion: string;
     latestVersion?: string;
     releaseUrl?: string;
+    downloadUrl?: string;
+    assetName?: string;
+    assetSize?: number;
     releaseNotes?: string;
     error?: string;
   }>;
+  downloadAndInstallUpdate: (
+    downloadUrl: string,
+    assetName: string
+  ) => Promise<{ ok: boolean; error?: string }>;
+  cancelUpdateDownload: () => Promise<boolean>;
+  onUpdateProgress: (
+    cb: (progress: {
+      phase: 'downloading' | 'launching' | 'error' | 'cancelled';
+      percent: number;
+      downloadedBytes: number;
+      totalBytes: number;
+      error?: string;
+    }) => void
+  ) => () => void;
   openExternalUrl: (url: string) => Promise<boolean>;
 
   // App Utility

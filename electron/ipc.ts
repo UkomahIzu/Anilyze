@@ -11,7 +11,9 @@ import {
   probeVideo,
 } from './mediaService';
 import {
+  cancelUpdateDownload,
   checkForUpdates,
+  downloadAndInstallUpdate,
   getAppVersion,
   openExternalUrl,
 } from './updateService';
@@ -148,5 +150,15 @@ export function registerIpcHandlers(controller: WindowController): void {
   // App Info & Update Scanner
   ipcMain.handle('app:getVersion', () => getAppVersion());
   ipcMain.handle('app:checkForUpdates', () => checkForUpdates());
+  ipcMain.handle(
+    'app:downloadAndInstallUpdate',
+    (e, downloadUrl: string, assetName: string) =>
+      downloadAndInstallUpdate(downloadUrl, assetName, (progress) => {
+        if (!e.sender.isDestroyed()) {
+          e.sender.send('anilyze:update-progress', progress);
+        }
+      })
+  );
+  ipcMain.handle('app:cancelUpdateDownload', () => cancelUpdateDownload());
   ipcMain.handle('app:openExternal', (_e, url: string) => openExternalUrl(url));
 }
