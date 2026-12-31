@@ -1,8 +1,8 @@
 // Anilyze website scripts
 
 const GITHUB_REPO = 'Animura7274/Anilyze_Animation-study-app';
-const FALLBACK_VERSION = 'v1.0.0';
-const FALLBACK_RELEASE_URL = `https://github.com/${GITHUB_REPO}/releases/download/v1.0.0/Anilyze-Setup-1.0.0.exe`;
+const FALLBACK_VERSION = 'v1.0.1';
+const FALLBACK_RELEASE_URL = `https://github.com/${GITHUB_REPO}/releases/latest`;
 
 const DONATION_LINKS = {
   once: 'https://paystack.shop/pay/anilyze-onetime',
@@ -66,18 +66,52 @@ const SHOWCASE_VIEWS = {
   },
 };
 
-// 1. Live GitHub Releases auto-wire for Download buttons
+// 1. Live GitHub Releases auto-wire for Download buttons & all version labels
 async function hydrateLatestRelease() {
   const downloadButtons = document.querySelectorAll('[data-download-btn]');
-  const downloadLabel = document.querySelector('[data-download-label]');
-  const releaseBadge = document.querySelector('[data-release-badge]');
-  const releaseMeta = document.querySelector('[data-release-meta]');
-  const footerVersion = document.querySelector('[data-footer-version]');
+  const downloadLabels = document.querySelectorAll('[data-download-label]');
+  const releaseBadges = document.querySelectorAll('[data-release-badge]');
+  const releaseMetas = document.querySelectorAll('[data-release-meta]');
+  const footerVersions = document.querySelectorAll('[data-footer-version]');
+
+  const applyRelease = ({ version, directUrl, sizeMb }) => {
+    downloadButtons.forEach((el) => el.setAttribute('href', directUrl));
+    downloadLabels.forEach((el) => {
+      el.textContent = `Download for Windows (${version})`;
+    });
+    releaseBadges.forEach((el) => {
+      el.textContent = `${version} · Windows Desktop`;
+    });
+    footerVersions.forEach((el) => {
+      el.textContent = `Anilyze ${version}`;
+    });
+    if (sizeMb) {
+      releaseMetas.forEach((el) => {
+        el.textContent = `Free · Windows 10/11 (x64) · ${sizeMb} MB · 100% Offline`;
+      });
+    }
+  };
+
+  // Use short session cache so navigating between pages updates instantly
+  const CACHE_KEY = 'anilyze_latest_release_v1';
+  try {
+    const cachedRaw = sessionStorage.getItem(CACHE_KEY);
+    if (cachedRaw) {
+      const cached = JSON.parse(cachedRaw);
+      if (cached && Date.now() - cached.ts < 5 * 60 * 1000 && cached.data) {
+        applyRelease(cached.data);
+        return;
+      }
+    }
+  } catch {}
 
   try {
     const res = await fetch(
       `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`,
-      { headers: { Accept: 'application/vnd.github+json' } }
+      {
+        headers: { Accept: 'application/vnd.github+json' },
+        cache: 'no-store',
+      }
     );
     if (!res.ok) return;
 
@@ -92,26 +126,18 @@ async function hydrateLatestRelease() {
     const directUrl = candidateUrl.startsWith(`https://github.com/${GITHUB_REPO}/`)
       ? candidateUrl
       : FALLBACK_RELEASE_URL;
+    const sizeMb = exeAsset?.size
+      ? (exeAsset.size / (1024 * 1024)).toFixed(0)
+      : '';
 
-    downloadButtons.forEach((el) => {
-      el.setAttribute('href', directUrl);
-    });
+    const data = { version, directUrl, sizeMb };
+    applyRelease(data);
 
-    if (downloadLabel) {
-      downloadLabel.textContent = `Download for Windows (${version})`;
-    }
-    if (releaseBadge) {
-      releaseBadge.textContent = `${version} · Windows Desktop`;
-    }
-    if (footerVersion) {
-      footerVersion.textContent = `Anilyze ${version}`;
-    }
-    if (releaseMeta && exeAsset?.size) {
-      const sizeMb = (exeAsset.size / (1024 * 1024)).toFixed(0);
-      releaseMeta.textContent = `Free · Windows 10/11 (x64) · ${sizeMb} MB · 100% Offline`;
-    }
+    try {
+      sessionStorage.setItem(CACHE_KEY, JSON.stringify({ ts: Date.now(), data }));
+    } catch {}
   } catch {
-    // Keep clean static fallback URL & v1.0.0 copy when offline or rate-limited
+    // Keep clean static fallback URL when offline or rate-limited
   }
 }
 
