@@ -335,6 +335,15 @@
                     role="tab"
                     aria-selected="false"
                     class="showcase-tab"
+                    data-showcase-tab="video"
+                  >
+                    ▶ Video Walkthrough
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected="false"
+                    class="showcase-tab"
                     data-showcase-tab="board"
                   >
                     Reference Board
@@ -389,6 +398,17 @@
                   fetchpriority="high"
                 />
               </button>
+
+              <div class="showcase-video-stage" data-showcase-video-stage hidden>
+                <iframe
+                  class="showcase-video-iframe"
+                  data-showcase-iframe
+                  title="Anilyze Full Walkthrough Video"
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                  referrerpolicy="strict-origin-when-cross-origin"
+                  allowfullscreen
+                ></iframe>
+              </div>
 
               <div class="showcase-caption-bar">
                 <span class="tag-amber" data-showcase-badge>Motion Curve Tracker</span>

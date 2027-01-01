@@ -36,6 +36,13 @@ const SHOWCASE_VIEWS = {
     caption:
       'Click a joint, head, or hand frame by frame. Anilyze steps forward automatically and plots spacing dots and motion arcs right over your video.',
   },
+  video: {
+    type: 'video',
+    embedUrl: 'https://www.youtube-nocookie.com/embed/fw-LnDhPkRo?rel=0',
+    badge: 'Full Video Walkthrough',
+    caption:
+      'Watch Anilyze in action — infinite reference board, motion curve tracking, video onion-skinning, side-by-side compare, and portrait mode.',
+  },
   board: {
     src: './assets/screenshots/board-view.jpg',
     alt: 'Anilyze Infinite Reference Board with color-coded Group Boxes, 34 video clips, and nested trimmed sub-videos in the Library Sidebar',
@@ -141,19 +148,22 @@ async function hydrateLatestRelease() {
   }
 }
 
-// 2. Hero Screenshot View Switcher
+// 2. Hero Screenshot & Video Walkthrough Switcher
 function initShowcaseTabs() {
   const tabs = document.querySelectorAll('[data-showcase-tab]');
   const img = document.querySelector('[data-showcase-img]');
   const badge = document.querySelector('[data-showcase-badge]');
   const caption = document.querySelector('[data-showcase-caption]');
   const trigger = img?.closest('[data-lightbox-trigger]');
+  const videoStage = document.querySelector('[data-showcase-video-stage]');
+  const videoIframe = document.querySelector('[data-showcase-iframe]');
+  const zoomHint = document.querySelector('.showcase-zoom-hint');
 
   tabs.forEach((tab) => {
     tab.addEventListener('click', () => {
       const key = tab.getAttribute('data-showcase-tab');
       const view = key ? SHOWCASE_VIEWS[key] : null;
-      if (!view || !img) return;
+      if (!view) return;
 
       tabs.forEach((t) => {
         const active = t === tab;
@@ -161,17 +171,33 @@ function initShowcaseTabs() {
         t.setAttribute('aria-selected', String(active));
       });
 
-      img.setAttribute('src', view.src);
-      img.setAttribute('alt', view.alt);
+      if (view.type === 'video' && videoStage && videoIframe) {
+        if (trigger) trigger.hidden = true;
+        if (zoomHint) zoomHint.hidden = true;
+        videoStage.hidden = false;
+        if (videoIframe.getAttribute('src') !== view.embedUrl) {
+          videoIframe.setAttribute('src', view.embedUrl);
+        }
+      } else if (img) {
+        if (videoStage) videoStage.hidden = true;
+        if (videoIframe && videoIframe.hasAttribute('src')) {
+          videoIframe.removeAttribute('src');
+        }
+        if (trigger) trigger.hidden = false;
+        if (zoomHint) zoomHint.hidden = false;
+        img.setAttribute('src', view.src);
+        img.setAttribute('alt', view.alt);
+        if (trigger) {
+          trigger.setAttribute('data-lightbox-src', view.src);
+          trigger.setAttribute(
+            'data-lightbox-caption',
+            `${view.badge}: ${view.caption}`
+          );
+        }
+      }
+
       if (badge) badge.textContent = view.badge;
       if (caption) caption.textContent = view.caption;
-      if (trigger) {
-        trigger.setAttribute('data-lightbox-src', view.src);
-        trigger.setAttribute(
-          'data-lightbox-caption',
-          `${view.badge}: ${view.caption}`
-        );
-      }
     });
   });
 }
